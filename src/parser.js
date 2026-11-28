@@ -24,6 +24,28 @@ function plainNames(rest) {
   return parts.map((part) => unescapeMarkdown(part).trim()).filter(Boolean);
 }
 
+// When someone starts a game the Wordle app posts "kit \!\! is playing" (later edited to
+// "was playing", and to "a and b were playing" as others join). The message carries the ID
+// of the person who pressed "Play now!", so a one-name message ties that name, as it was
+// that day, to a Discord ID. "were/are playing" messages list several people and are
+// skipped: the presser isn't always the first name.
+const PLAYING = /^(.+?) (?:is|was) playing$/s;
+
+/**
+ * Parses a one-player "is playing" message.
+ * @param {{id: string, authorId: string, createdAt: Date, text: string, playerId?: string}} message
+ *   `playerId` is the user from the message's interaction metadata.
+ * @returns {{messageId: string, nameKey: string, userId: string, seenAt: Date} | null}
+ */
+export function parsePlaying(message, { wordleBotId }) {
+  if (message.authorId !== wordleBotId || !message.playerId) return null;
+  const match = message.text.trim().match(PLAYING);
+  if (!match) return null;
+  const key = nameKey(match[1]);
+  if (!key) return null;
+  return { messageId: message.id, nameKey: key, userId: message.playerId, seenAt: message.createdAt };
+}
+
 /** The text a summary can live in: the message body plus any embed descriptions. */
 export function messageText(message) {
   const parts = [message.content ?? ''];

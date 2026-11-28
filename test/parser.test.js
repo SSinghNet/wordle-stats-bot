@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { messageText, nameKey, parseSummary, unescapeMarkdown } from '../src/parser.js';
+import { messageText, nameKey, parsePlaying, parseSummary, unescapeMarkdown } from '../src/parser.js';
 
 // Samples in the exact shape of the server's real summaries, with made-up names and IDs.
 const BOT = '1211781489931452447';
@@ -102,4 +102,33 @@ test('puzzle date follows the group timezone, not UTC', () => {
 test('messageText includes embed descriptions', () => {
   const text = messageText({ content: 'hello', embeds: [{ description: '3/6: <@1>' }, {}] });
   assert.equal(text, 'hello\n3/6: <@1>');
+});
+
+const playing = (text, extra = {}) => ({
+  id: '800',
+  authorId: BOT,
+  createdAt,
+  text,
+  playerId: '111111111111111111',
+  ...extra,
+});
+
+test('parsePlaying ties a one-player message to the player who started it', () => {
+  assert.deepEqual(parsePlaying(playing('kit \\!\\! was playing'), opts), {
+    messageId: '800',
+    nameKey: 'kit !!',
+    userId: '111111111111111111',
+    seenAt: createdAt,
+  });
+  assert.equal(parsePlaying(playing('Léo \\(fr\\) is playing'), opts).nameKey, 'léo (fr)');
+  // A name can contain "and" or a comma; "was" still means one player.
+  assert.equal(parsePlaying(playing('salt, and pepper was playing'), opts).nameKey, 'salt, and pepper');
+});
+
+test('parsePlaying skips multi-player messages and anything without a player ID', () => {
+  assert.equal(parsePlaying(playing('kit and sam were playing'), opts), null);
+  assert.equal(parsePlaying(playing('kit and 2 others are playing'), opts), null);
+  assert.equal(parsePlaying(playing('kit was playing', { playerId: undefined }), opts), null);
+  assert.equal(parsePlaying(playing('kit was playing', { authorId: '42' }), opts), null);
+  assert.equal(parsePlaying(playing("Here are yesterday's results:\n3/6: <@1>"), opts), null);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { exactMatches, isDiscordId, namesOf, placeholderId } from '../src/names.js';
+import { assignNames, exactMatches, isDiscordId, namesOf, placeholderId } from '../src/names.js';
 import { roastMessage } from '../src/roast.js';
 
 test('namesOf collects username, global name and server nickname', () => {
@@ -30,4 +30,51 @@ test('roastMessage names a placeholder player without pinging anyone', () => {
     content: '**léo (fr)** Nice X.',
     allowedMentions: { parse: [] },
   });
+});
+
+const A = '111111111111111111';
+const B = '222222222222222222';
+const C = '333333333333333333';
+const day = (d) => new Date(`2026-${d}T15:00:00Z`);
+const seen = (nameKey, userId, d) => ({ nameKey, userId, seenAt: day(d) });
+
+test('assignNames goes by who used a name at the time, not who has it now', () => {
+  // A was "muncher" until June, then renamed to "oreoman". B took "muncher" in October.
+  const sightings = [
+    seen('muncher', A, '05-30'),
+    seen('muncher', A, '06-01'),
+    seen('oreoman', A, '07-02'),
+    seen('oreoman', A, '07-03'),
+    seen('muncher', B, '10-10'),
+  ];
+  assert.deepEqual(assignNames(sightings, ['muncher'], day('06-02')), new Map([['muncher', A]]));
+  assert.deepEqual(assignNames(sightings, ['oreoman'], day('07-04')), new Map([['oreoman', A]]));
+  assert.deepEqual(assignNames(sightings, ['muncher'], day('10-11')), new Map([['muncher', B]]));
+  // Never looks ahead: before any sighting, the name is unknown.
+  assert.deepEqual(assignNames(sightings, ['oreoman'], day('06-02')), new Map());
+});
+
+test('assignNames prefers the most sightings, and one user gets one name', () => {
+  // One stray sighting says C was "kit"; C is seen as "léo" far more often.
+  const sightings = [
+    seen('kit', B, '11-01'),
+    seen('kit', C, '11-02'),
+    seen('léo', C, '11-01'),
+    seen('léo', C, '11-02'),
+  ];
+  assert.deepEqual(
+    assignNames(sightings, ['kit', 'léo'], day('11-03')),
+    new Map([
+      ['léo', C],
+      ['kit', B],
+    ]),
+  );
+});
+
+test('assignNames skips mentioned users and falls back to older sightings', () => {
+  const sightings = [seen('kit', A, '01-01'), seen('kit', B, '11-01')];
+  // B is mentioned in the summary, so "kit" must be someone else: A, seen long ago.
+  assert.deepEqual(assignNames(sightings, ['kit'], day('11-02'), new Set([B])), new Map([['kit', A]]));
+  // Nothing in the last week: the latest earlier sighting wins.
+  assert.deepEqual(assignNames(sightings, ['kit'], day('12-20')), new Map([['kit', B]]));
 });
