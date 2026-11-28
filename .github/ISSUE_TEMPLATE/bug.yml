@@ -1,0 +1,22 @@
+name: Bug
+description: The bot did something wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What the bot did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Render log lines (search for WARN or ERROR) or a screenshot. Remove tokens and keys.
+      render: text
+  - type: input
+    id: when
+    attributes:
+      label: When
+      description: Roughly when it happened, with the timezone.

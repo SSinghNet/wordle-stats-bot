@@ -44,6 +44,10 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 
 ## Rules
 
+- **Every change goes through a PR.** `main` is protected (no direct or force pushes, CI
+  `test` must pass). Branch, commit in Conventional Commits style, `gh pr create`, then
+  squash-merge. Use GitHub issues for follow-ups and known gaps. See `CONTRIBUTING.md`.
+
 - **Keep logic pure and tested.** Parsing, dates, scheduling, stats and formatting live in
   pure modules with tests in `test/`. Discord, Groq and SQL calls stay at the edges.
 - **Every write must be safe to repeat.** Catch-up re-reads messages and two instances can
