@@ -14,13 +14,21 @@ function shuffle(items, random) {
 }
 
 /**
- * Splits [start, start + span) into `count` equal slots and picks a random
- * time inside each, so posts are random but never bunch up.
+ * Splits [start, start + span) into `count` equal slots and picks a random time inside
+ * each. `margin` (0 to 0.5) keeps each time that share of a slot away from both slot edges,
+ * so two neighbouring times are always at least 2 × margin slots apart.
  */
-export function spreadTimes(count, start, span, random = Math.random) {
+export function spreadTimes(count, start, span, random = Math.random, margin = 0) {
   const slot = span / count;
-  return Array.from({ length: count }, (_, i) => new Date(start + (i + random()) * slot));
+  return Array.from(
+    { length: count },
+    (_, i) => new Date(start + (i + margin + random() * (1 - 2 * margin)) * slot),
+  );
 }
+
+// General posts sit in the middle 40% of their slot: with 5 a week that's at least
+// 0.6 × 1.4 days ≈ 20 hours between any two, including across the edge of a week.
+export const GENERAL_MARGIN = 0.3;
 
 /**
  * One random time per player in the 16 hours after the summary arrived.
@@ -41,7 +49,7 @@ export function planGeneralRoasts(from, random = Math.random) {
   const [min, max] = GENERAL_PER_WEEK;
   const count = min + Math.floor(random() * (max - min + 1));
   return {
-    runAts: spreadTimes(count, from.getTime(), GENERAL_PLAN_MS, random),
+    runAts: spreadTimes(count, from.getTime(), GENERAL_PLAN_MS, random, GENERAL_MARGIN),
     until: new Date(from.getTime() + GENERAL_PLAN_MS),
   };
 }

@@ -62,3 +62,15 @@ test('4 or 5 general roasts across the next week', () => {
     for (const t of runAts) assert.ok(t >= from && t < until);
   }
 });
+
+test('general posts are always at least ~20 hours apart, even across weeks', () => {
+  const HOUR = 3_600_000;
+  for (let seed = 0; seed < 200; seed++) {
+    let n = seed;
+    const random = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
+    const week1 = planGeneralRoasts(new Date(0), random);
+    const week2 = planGeneralRoasts(week1.until, random);
+    const times = [...week1.runAts, ...week2.runAts].map((d) => d.getTime());
+    for (let i = 1; i < times.length; i++) assert.ok(times[i] - times[i - 1] >= 20 * HOUR);
+  }
+});
