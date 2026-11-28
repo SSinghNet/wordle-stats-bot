@@ -1,0 +1,75 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repo.
+
+## What this is
+
+A Discord bot for one friend group. It reads the Wordle app's daily summary, stores scores in
+Supabase Postgres, and posts Groq-written roasts at random times. It runs as one always-on
+Node process on a free Render web service. Design: `docs/plan.md`. Setup: `docs/setup.md`.
+
+## Commands
+
+```bash
+npm ci              # install (lockfile is committed; keep versions pinned exactly)
+npm test            # node:test, no network or database needed
+npm start           # run the bot (reads .env)
+npm run register    # register /leaderboard in GUILD_ID
+supabase db push    # apply migrations to the linked project
+supabase db advisors --linked
+```
+
+Node 24 (`engines` in `package.json`, matches Render's default). ES modules only.
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `src/index.js` | Entry point: health server, Discord client, event wiring, shutdown |
+| `src/config.js` | Env var loading and validation |
+| `src/parser.js` | Pure: Wordle summary → results |
+| `src/dates.js` | Pure: timezone-aware dates, leaderboard periods |
+| `src/schedule.js` | Pure: random roast times |
+| `src/stats.js` | Pure: stats for daily and general roasts |
+| `src/roast.js` | Pure: prompts, sanitizing, the Discord message |
+| `src/leaderboard.js` | Pure: `/leaderboard` text |
+| `src/db.js` | Every SQL query |
+| `src/ingest.js` | Message handling and startup catch-up |
+| `src/scheduler.js` | The every-minute roast loop |
+| `src/groq.js` | Groq client |
+| `src/commands/` | Slash commands |
+| `supabase/migrations/` | Schema; one file per change |
+| `test/` | Unit tests for the pure modules |
+
+## Rules
+
+- **Keep logic pure and tested.** Parsing, dates, scheduling, stats and formatting live in
+  pure modules with tests in `test/`. Discord, Groq and SQL calls stay at the edges.
+- **Every write must be safe to repeat.** Catch-up re-reads messages and two instances can
+  overlap during a Render deploy. Use unique keys with `on conflict do nothing`,
+  `for update skip locked` for claiming roasts, and advisory locks for planning.
+- **All state lives in Supabase.** Render's free instances restart at any time and lose local
+  files. Never keep anything that matters in memory or on disk.
+- **Pings are opt-in per message.** Every message the bot sends sets `allowedMentions`. A roast
+  may ping only its own player; `/leaderboard` pings nobody. Model output is sanitized before
+  posting.
+- **Roasts are about Wordle only.** Keep the system prompt's rules: no appearance, identity, or
+  personal life.
+- **Schema changes go in a new migration** in `supabase/migrations/` (`supabase migration new
+  <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Run
+  `supabase db advisors --linked` after pushing.
+- **Secrets stay out of Git.** `.env` is ignored. New env vars go in `.env.example`,
+  `src/config.js`, `render.yaml` (as `sync: false` for secrets) and `docs/setup.md`.
+- **Pin dependencies exactly** and commit `package-lock.json`. Prefer releases at least two
+  weeks old.
+- **Keep docs in step.** A behavior change updates `docs/plan.md` (and the linked build plan).
+
+## Known gaps
+
+- The parser is written against the documented summary format, not real messages yet. Real
+  samples belong in `test/` fixtures before launch.
+
+## Agent skills
+
+Project skills live in `.claude/skills/`: `discord-bot-architect`, `supabase`,
+`supabase-postgres-best-practices`, and Render's `render-*` skills. Use them for those areas.
