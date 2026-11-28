@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { localDate, periodStart } from '../dates.js';
 import { leaderboardRows } from '../db.js';
 import { formatLeaderboard } from '../leaderboard.js';
@@ -24,7 +24,7 @@ export async function execute(interaction, { pool, config }) {
   const today = localDate(new Date(), config.timeZone);
   const board = await leaderboardRows(pool, periodStart(period, today));
   await interaction.reply({
-    content: formatLeaderboard(period, board),
+    embeds: [new EmbedBuilder(formatLeaderboard(period, board))],
     allowedMentions: { parse: [] },
   });
 }
