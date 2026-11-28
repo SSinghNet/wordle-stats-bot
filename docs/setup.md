@@ -36,7 +36,7 @@ its PEM text in `DATABASE_CA_CERT` so the server certificate is verified.
 ## 3. Groq
 
 [console.groq.com](https://console.groq.com) → API Keys → `GROQ_API_KEY`. `GROQ_MODEL`
-defaults to `openai/gpt-oss-20b`; check it's still on Groq's models page.
+defaults to `qwen/qwen3.8-27b`; check it's still on Groq's models page.
 
 ## 4. Run locally
 

@@ -8,9 +8,10 @@ the in-repo summary; keep the two in sync when the design changes.
 
 An always-on discord.js bot on a free Render web service watches the channel for the Wordle
 app's daily summary. It saves everyone's scores to Supabase, then spreads one Groq-written
-roast per player across the next 16 hours. Four or five times a week it also roasts a random
-player on their whole record. cron-job.org calls the bot's `/health` route every 10 minutes
-so Render never puts it to sleep.
+post per player across the next 16 hours. A post roasts or compliments the player, depending
+on how they did. Four or five times a week it also posts about a random player's whole
+record. cron-job.org calls the bot's `/health` route every 10 minutes so Render never puts it
+to sleep.
 
 ```
 cron-job.org ──GET /health every 10 min──▶ ┌──────────────────────────┐
@@ -21,7 +22,7 @@ Discord ◀──roasts, replies────────────────
                                             └──────────────────────────┘
 ```
 
-Every roast is a row in the `roasts` table with a time to post, so a restart loses nothing.
+Every post is a row in the `roasts` table with a time to post, so a restart loses nothing.
 On startup the bot reads any summaries it missed and posts any roast that came due while it
 was down.
 
@@ -40,7 +41,9 @@ was down.
    `name:<name>` placeholder player whose roasts name them in bold without a ping.
 5. `saveSummary` upserts players, remembers every name they were seen under, inserts results
    with `on conflict do nothing`, and schedules the daily roasts, in one transaction.
-6. `last_message_id` in `state` moves forward, so the next start resumes from there.
+6. `last_message_id` in `state` moves forward, so the next start resumes from there. Catch-up
+   saves it once per 100-message batch rather than per message, and logs progress every 5000
+   messages.
 
 Checked against the real channel (Nov 2026): 162 summaries, 610 scores, 87 of them plain
 names; all 87 matched a server member and none needed a placeholder.
@@ -48,18 +51,37 @@ names; all 87 matched a server member and none needed a placeholder.
 On the very first start `last_message_id` is missing, so the catch-up reads the channel from its
 first message. That's the backfill. Summaries older than 16 hours get no roasts.
 
-## Roasts
+## Roasts and compliments
 
-| Roast | How many | When | Who | Based on |
+Each post gets a sentiment level from -5 to +5. Positive levels get a compliment, 0 a dry
+shrug or light tease, and negative levels a roast. The code and the `roasts` table still call
+every post a roast.
+
+| Post | How many | When | Who | Based on |
 | --- | --- | --- | --- | --- |
 | Daily | One per player in the summary | A random time in the 16 hours after the summary arrives | That player | Their latest game |
 | General | 4–5 per week, random count | Random times across the week | One player picked uniformly at random from everyone, when it posts | Their whole record |
 
 - Times are spread with one random time per equal slot (`spreadTimes`), so posts never bunch up.
-- Every roast pings only its player (`allowedMentions: { users: [id] }`).
+- Every post pings only its player (`allowedMentions: { users: [id] }`).
 - No quiet hours.
 - Unposted daily roasts stay queued when a new summary arrives.
 - If the bot was down for part of a daily window, that day's roasts spread over what's left.
+
+### Sentiment level
+
+`src/stats.js` computes a raw value, then `toLevel` bands it into a level.
+
+- Daily (`dailyRaw`): a base by score (1/6 +4, 2/6 +3, 3/6 +1.5, 4/6 0, 5/6 -1.5, 6/6 -3,
+  X -4). Then +1 for the group's best that day, -1 for dead last with a score worse than 4,
+  +1 for best score ever, -1 for the third bad day in a row, and ±0.75 per point versus their
+  own 30-day average, capped at ±1.5.
+- General: the group's average minus the player's average.
+- Each level outward is rarer, so ±5 is rare. The thresholds were fit to the group's real game
+  history on 2026-11-28, with separate positive and negative bands because the data is
+  lopsided; see `DAILY_STEPS` and `CAREER_STEPS`. Daily posts aim for about 45% / 30% / 18% /
+  10% / 5% of games per side at |level| >= 1..5, leaving about 10% neutral. In career posts only
+  the single best and single worst player reach ±5. Refit them if the scoring changes.
 
 ### Scheduler
 
@@ -74,23 +96,35 @@ Every minute (`src/scheduler.js`):
 
 ### Prompts
 
-`src/roast.js` holds the system prompt and builds the user prompt from `src/stats.js`:
+`src/roast.js` builds the system prompt from three parts (`systemPrompt(level)`):
 
-- Daily: that game's score and rank, last 7 scores, 30-day average, streak, fails this month,
-  personal best, and one flag (first X in weeks, third bad day in a row, best score ever).
-- General: games played, first game, average, distribution, fails, best and worst, 👑 days,
-  longest streak.
-- Both include the last 5 posted roasts so jokes don't repeat.
+- `LEVELS`: one instruction per level, from -5 to +5. Intensity ramps up sharply at ±4 and ±5.
+- `PERSONAS`, picked by the level's sign:
+  - Compliments: quirky, adorkable and sincere, in the style of Jess from New Girl.
+  - 0: a dry, deadpan shrug.
+  - Roasts: mean, unhinged and cursing, but only ever about the game.
+- `BASE_RULES`: speak straight to the player ("you"), all lowercase, no emojis, one or two
+  short sentences, no guesses or words (the bot can't see them), never the level number, and
+  nothing about appearance, identity or personal life.
 
-Model output is plain text. The code strips every mention and `@`, caps it at 400 characters,
-and adds the single ping itself.
+The stats only set the level. The user prompt carries no numbers, only these facts if true:
+
+- Daily: a 1/6, an X, or the group's best or worst score that day.
+- General: the group's best or worst record (among players with 10+ games, `careerStanding`).
+- Both include the last 5 posted posts so jokes don't repeat.
+
+Model: `qwen/qwen3.8-27b` on Groq (picked over `openai/gpt-oss-20b` and `-120b` from side-by-side
+samples). `sanitizeRoast` strips every mention, `@`, emoji and `<think>` block, lowercases the
+text and caps it at 400 characters; the code adds the single ping itself.
 
 ## /leaderboard
 
 `period`: `week`, `month` (default), `year`, `all`. Calendar periods in `GROUP_TIMEZONE`; weeks
 start on Monday. Ranked by average (X = 7), then games played. Players with fewer than half
 of the period's puzzles go on a "Not enough games" line. One SQL query, no LLM call, so it
-answers well inside Discord's 3-second limit.
+answers well inside Discord's 3-second limit. The reply is a Wordle-green embed: medals for the
+top 3, each player linked as `<@id>` (mentions in embeds never ping, and `allowedMentions` is
+`parse: []`), placeholder players in bold, the puzzle count in the footer.
 
 ## Data model
 

@@ -1,10 +1,10 @@
 # wordle-stats-bot
 
-A Discord bot that tracks your group's Wordle scores and roasts everyone about them.
+A Discord bot that tracks your group's Wordle scores and roasts (or compliments) everyone about them.
 
 - Reads the Wordle app's daily summary and saves every score to Supabase.
-- Roasts each player about their latest game at a random time in the next 16 hours.
-- Four or five times a week, roasts a random player on their whole record.
+- Roasts or compliments each player on their latest game at a random time in the next 16 hours.
+- Four or five times a week, roasts or compliments a random player on their whole record.
 - `/leaderboard` ranks the group this week, month, year, or all time.
 
 Built with discord.js, Supabase Postgres and Groq, and hosted on a free Render web service.

@@ -5,8 +5,8 @@ Guidance for coding agents working in this repo.
 ## What this is
 
 A Discord bot for one friend group. It reads the Wordle app's daily summary, stores scores in
-Supabase Postgres, and posts Groq-written roasts at random times. It runs as one always-on
-Node process on a free Render web service. Design: `docs/plan.md`. Setup: `docs/setup.md`.
+Supabase Postgres, and posts Groq-written roasts or compliments at random times, depending on
+how each player did. It runs as one always-on Node process on a free Render web service. Design: `docs/plan.md`. Setup: `docs/setup.md`.
 
 ## Commands
 
@@ -54,8 +54,10 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 - **Pings are opt-in per message.** Every message the bot sends sets `allowedMentions`. A roast
   may ping only its own player; `/leaderboard` pings nobody. Model output is sanitized before
   posting.
-- **Roasts are about Wordle only.** Keep the system prompt's rules: no appearance, identity, or
-  personal life.
+- **Posts are about Wordle only.** Roasts and compliments alike. Keep the system prompt's rules:
+  no appearance, identity, or personal life. The sentiment bands in `src/stats.js`
+  (`DAILY_STEPS`, `CAREER_STEPS`) are fit to the group's real games; refit them from real data
+  if the scoring changes.
 - **Schema changes go in a new migration** in `supabase/migrations/` (`supabase migration new
   <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Run
   `supabase db advisors --linked` after pushing.
