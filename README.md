@@ -21,3 +21,7 @@ npm start
 
 Full setup, from the Discord Developer Portal to Render and cron-job.org: [docs/setup.md](docs/setup.md).
 How it works: [docs/plan.md](docs/plan.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Every change goes through a pull request.
