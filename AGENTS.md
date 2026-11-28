@@ -27,7 +27,8 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 | --- | --- |
 | `src/index.js` | Entry point: health server, Discord client, event wiring, shutdown |
 | `src/config.js` | Env var loading and validation |
-| `src/parser.js` | Pure: Wordle summary → results |
+| `src/parser.js` | Pure: Wordle summary → results (mentions and plain names) |
+| `src/names.js` | Pure: matching plain names to players |
 | `src/dates.js` | Pure: timezone-aware dates, leaderboard periods |
 | `src/schedule.js` | Pure: random roast times |
 | `src/stats.js` | Pure: stats for daily and general roasts |
@@ -64,10 +65,10 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
   weeks old.
 - **Keep docs in step.** A behavior change updates `docs/plan.md` (and the linked build plan).
 
-## Known gaps
-
-- The parser is written against the documented summary format, not real messages yet. Real
-  samples belong in `test/` fixtures before launch.
+- **Every player in a summary is matched.** The Wordle app lists some players as plain
+  display names instead of mentions. Never drop them: resolve through `player_names` and
+  member search, and fall back to a `name:` placeholder. Test fixtures use made-up names,
+  because the repo is public.
 
 ## Agent skills
 

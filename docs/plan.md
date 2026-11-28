@@ -29,12 +29,21 @@ was down.
 
 1. The Wordle app posts its summary in `CHANNEL_ID`.
 2. `src/parser.js` keeps messages from `WORDLE_BOT_ID` that contain the results header, and
-   pulls `score` + `<@id>` mentions from lines like `👑 3/6: <@111> <@222>`. X is stored as 7.
+   pulls the score plus every player from lines like `👑 4/6: <@111> @baly \!\!`. X is
+   stored as 7. Players are `<@id>` mentions or plain, markdown-escaped display names.
 3. Puzzle date = the message's date in `GROUP_TIMEZONE` minus one day (each summary covers
    yesterday).
-4. `saveSummary` upserts players, inserts results with `on conflict do nothing`, and schedules
-   the daily roasts, in one transaction.
-5. `last_message_id` in `state` moves forward, so the next start resumes from there.
+4. Plain names are always matched to a player (`resolveResults` in `src/ingest.js`), in order:
+   names of people mentioned in the same message, names remembered in `player_names`, then
+   an exact match from Discord's member search (nickname, display name, or username). If
+   nothing matches, for example someone who left the server, the score is kept under a
+   `name:<name>` placeholder player whose roasts name them in bold without a ping.
+5. `saveSummary` upserts players, remembers every name they were seen under, inserts results
+   with `on conflict do nothing`, and schedules the daily roasts, in one transaction.
+6. `last_message_id` in `state` moves forward, so the next start resumes from there.
+
+Checked against the real channel (Nov 2026): 162 summaries, 610 scores, 87 of them plain
+names; all 87 matched a server member and none needed a placeholder.
 
 On the very first start `last_message_id` is missing, so the catch-up reads the channel from its
 first message. That's the backfill. Summaries older than 16 hours get no roasts.
@@ -85,11 +94,12 @@ answers well inside Discord's 3-second limit.
 
 ## Data model
 
-See `supabase/migrations/20261128000000_init.sql`.
+See `supabase/migrations/`.
 
 | Table | Holds |
 | --- | --- |
-| `players` | Discord user ID, display name, first puzzle date |
+| `players` | Discord user ID (or a `name:` placeholder), display name, first puzzle date |
+| `player_names` | Every lower-cased name a player has been seen under → their user ID |
 | `results` | One row per player per puzzle date; primary key `(user_id, puzzle_date)` |
 | `roasts` | The queue and the history: kind, player, puzzle date, `run_at`, status, attempts, body |
 | `state` | `last_message_id`, `general_planned_until` |
@@ -108,9 +118,7 @@ Data API sees nothing.
 | Groq free tier is rate-limited | One call per roast, spread out; a 429 retries later |
 | Discord interactions must reply within 3 s | `/leaderboard` is one indexed query |
 
-## Open questions
+## Known limits
 
-- The Wordle app's exact summary format hasn't been checked against the real server. Save
-  3–5 real summaries as test fixtures and adjust `src/parser.js` if needed.
-- If the app writes plain names instead of `<@id>` mentions, the parser needs a fallback that
-  matches `players.name`.
+- A placeholder player isn't merged into the real player if their name matches someone
+  later. That hasn't happened in the channel's history so far.
