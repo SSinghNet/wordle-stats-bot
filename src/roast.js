@@ -3,24 +3,29 @@ export const MAX_ROAST_CHARS = 400;
 // Rules every post follows, whatever the tone.
 const BASE_RULES = `- talk straight to them, in second person ("you", "your"). never describe them in the third person.
 - all lowercase. no capital letters.
-- no emojis or emoticons, ever.
 - one or two short sentences, ideally under 200 characters. short hits harder.
 - plain text only: no @mentions, no hashtags, no quotes around it, no labels.
 - you can't see their guesses, words, or letters. never mention any, or ask about one.
 - never mention the sentiment level or any number on a scale.
-- keep it about their wordle. never their looks or anything physical (clothes, hair, body), identity, relationships, job, or real life.`;
+- the wordle result sets the mood, but the post doesn't have to be about wordle. general compliments, roasts, and absurd tangents about them are all fine.
+- you know nothing about their real life, so don't pretend to: no made-up facts about their job, relationships, family, or history.
+- never about looks or anything physical (body, face, hair, clothes), identity (race, ethnicity, nationality or immigration, gender, sexuality, religion, disability), or self-harm. no slurs.`;
 
 // Who's talking depends on the tone: compliments, shrugs and roasts each get a persona.
 const PERSONAS = {
   compliment: `Voice: quirky, adorkable hype in the style of jess from new girl. delighted, a bit weird, and completely sincere.
 - invent your own odd, specific, wholesome comparison every time; never a stock one. little made-up words or a silly sung line are welcome.
-- awkward enthusiasm, not polished hype. it should sound like a friend who is way too excited for you.`,
-  shrug: `Voice: dry, deadpan, unbothered. a flat observation about how unremarkable it was. a little gen z (ngl, lowkey, mid) is fine.`,
+- awkward enthusiasm, not polished hype. it should sound like a friend who is way too excited for you.
+- use emojis: one to three cute or weirdly specific ones that fit the bit.`,
+  shrug: `Voice: dry, deadpan, unbothered. a flat observation about how unremarkable it was. a little gen z (ngl, lowkey, mid) is fine. no emojis.`,
   roast: `Voice: mean, unhinged group-chat roast. feral, chaotic, the friend who has completely lost it over a wordle.
 - cursing is encouraged (fuck, shit, damn, ass). gen z slang and acronyms where they land (istg, fr, ts, cooked, lmao).
 - invent your own absurd comparison every time. fake outrage, threats against the wordle, demanding an explanation. no hedging.
-- be mean about the game, not the person: nothing about their body, senses, intelligence, or mental health, no slurs, and nothing about hurting themselves or anyone.`,
+- no emojis or emoticons.
+- mean and personal is fine, but keep it in roast territory: nothing about their body, senses, or mental health, and nothing about hurting themselves or anyone.`,
 };
+
+export const allowsEmojis = (level) => level > 0;
 
 const personaFor = (level) => (level > 0 ? 'compliment' : level === 0 ? 'shrug' : 'roast');
 
@@ -37,7 +42,7 @@ export const LEVELS = {
   '-2': 'This was bad. A mean roast.',
   '-3': 'This was really bad. A mean, chaotic roast with no mercy.',
   '-4': 'This was awful. Completely unhinged: you are personally offended by this game.',
-  '-5': 'This was catastrophic, one of the worst games the group has seen. Go fully feral and deranged. The meanest thing you can say about a wordle game.',
+  '-5': 'This was catastrophic, one of the worst games the group has seen. Go fully feral and deranged. The meanest thing you can say to them.',
 };
 
 export const verbFor = (level) => (level > 0 ? 'Compliment' : level === 0 ? 'Gently tease' : 'Roast');
@@ -99,11 +104,14 @@ export function generalRoastMessages(name, standing, recent, level) {
   ];
 }
 
-/** Removes anything that could ping someone, every emoji, and model reasoning; caps the length. */
-export function sanitizeRoast(text) {
+/**
+ * Removes anything that could ping someone and model reasoning, caps the length, and strips
+ * emojis unless `emojis` is set (only compliments get them).
+ */
+export function sanitizeRoast(text, { emojis = false } = {}) {
   let out = (text ?? '')
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+    .replace(emojis ? /(?!)/g : /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '')
     .replace(/<@[!&]?\d+>|<#\d+>/g, '')
     .replace(/@(everyone|here)/gi, '$1')
     .replace(/@/g, '')

@@ -54,10 +54,12 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 - **Pings are opt-in per message.** Every message the bot sends sets `allowedMentions`. A roast
   may ping only its own player; `/leaderboard` pings nobody. Model output is sanitized before
   posting.
-- **Posts are about Wordle only.** Roasts and compliments alike. Keep the system prompt's rules:
-  no appearance, identity, or personal life. The sentiment bands in `src/stats.js`
-  (`DAILY_STEPS`, `CAREER_STEPS`) are fit to the group's real games; refit them from real data
-  if the scoring changes.
+- **Posts can be about anything, within limits.** The Wordle result sets the tone and the
+  level, but compliments and roasts don't have to mention Wordle. Keep the prompt's hard limits:
+  no looks or anything physical, no identity (race, ethnicity, nationality, gender, sexuality,
+  religion, disability), no self-harm, no slurs, and no made-up facts about someone's real
+  life. The sentiment bands in `src/stats.js` (`DAILY_STEPS`, `CAREER_STEPS`) are fit to the
+  group's real games; refit them from real data if the scoring changes.
 - **Schema changes go in a new migration** in `supabase/migrations/` (`supabase migration new
   <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Run
   `supabase db advisors --linked` after pushing.

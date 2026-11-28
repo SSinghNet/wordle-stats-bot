@@ -50,10 +50,16 @@ test('sanitizeRoast removes emojis and reasoning tags', () => {
   assert.equal(sanitizeRoast('<think>plan</think>you ate that 🎉🐶 ✨ fr 👍🏽'), 'you ate that fr');
 });
 
-test('every prompt says to speak directly to them, with no emojis', () => {
-  for (const level of [-5, 0, 5]) {
-    const [system] = dailyRoastMessages('ana', { scoreValue: 4, rank: 2, groupSize: 3 }, [], level);
-    assert.match(system.content, /second person/);
-    assert.match(system.content, /no emojis/);
-  }
+test('every prompt speaks directly to them; only compliments use emojis', () => {
+  const prompt = (level) =>
+    dailyRoastMessages('ana', { scoreValue: 4, rank: 2, groupSize: 3 }, [], level)[0].content;
+  for (const level of [-5, 0, 5]) assert.match(prompt(level), /second person/);
+  assert.match(prompt(-3), /no emojis/);
+  assert.match(prompt(0), /no emojis/);
+  assert.match(prompt(3), /use emojis/);
+});
+
+test('sanitizeRoast keeps emojis only when allowed', () => {
+  assert.equal(sanitizeRoast('you ate 🎉', { emojis: true }), 'you ate 🎉');
+  assert.equal(sanitizeRoast('you ate 🎉'), 'you ate');
 });

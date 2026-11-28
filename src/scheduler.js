@@ -16,6 +16,7 @@ import { complete } from './groq.js';
 import { log } from './log.js';
 import {
   dailyRoastMessages,
+  allowsEmojis,
   generalRoastMessages,
   roastMessage,
   sanitizeRoast,
@@ -39,7 +40,7 @@ async function writeRoast(row, { pool, groq, config }) {
     if (!stats) throw new Error(`No result for ${row.user_id} on ${row.puzzle_date}`);
     const level = dailySentiment(stats);
     const text = await complete(groq, config.groqModel, dailyRoastMessages(name, stats, recent, level));
-    return { userId: row.user_id, name, level, body: sanitizeRoast(text) };
+    return { userId: row.user_id, name, level, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
   }
 
   // General post: the player is picked now, uniformly from everyone who has played.
@@ -54,7 +55,7 @@ async function writeRoast(row, { pool, groq, config }) {
   const stats = careerStats(player.user_id, history, crowns, average);
   const level = careerSentiment(stats);
   const text = await complete(groq, config.groqModel, generalRoastMessages(player.name, standing, recent, level));
-  return { userId: player.user_id, name: player.name, level, body: sanitizeRoast(text) };
+  return { userId: player.user_id, name: player.name, level, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
 }
 
 async function postRoast(row, ctx) {
