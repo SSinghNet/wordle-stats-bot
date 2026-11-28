@@ -1,0 +1,22 @@
+{
+  "name": "wordle-stats-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Discord bot that tracks Wordle scores and roasts players with Groq",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "register": "node --env-file-if-exists=.env scripts/register-commands.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "discord.js": "14.28.1",
+    "groq-sdk": "1.6.0",
+    "pg": "8.23.1"
+  }
+}
