@@ -7,7 +7,9 @@ export function createGroq({ groqApiKey }) {
 
 /** Returns the model's text, or throws if the reply is empty. */
 export async function complete(groq, model, messages) {
-  const params = { model, messages, temperature: 1, max_completion_tokens: 1024 };
+  // Posts are under 100 tokens. Keep this cap low: Groq rejects a request outright when the
+  // cap exceeds the model's output-tokens-per-minute limit (1,000 for qwen on the free tier).
+  const params = { model, messages, temperature: 1, max_completion_tokens: 512 };
   // GPT-OSS models reason before answering; keep that short.
   if (model.startsWith('openai/gpt-oss')) params.reasoning_effort = 'low';
 
