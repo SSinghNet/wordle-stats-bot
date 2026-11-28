@@ -18,3 +18,50 @@ export function exactMatches(candidates, name) {
 export const placeholderId = (name) => `name:${nameKey(name)}`;
 
 export const isDiscordId = (id) => /^\d{15,25}$/.test(id ?? '');
+
+const DAY_MS = 86_400_000;
+/** How far back sightings count when resolving a summary's plain name. */
+export const SIGHTING_WINDOW_MS = 7 * DAY_MS;
+/** Messages newer than this may also be matched against current Discord names. */
+export const FRESH_MS = 2 * DAY_MS;
+
+/**
+ * Who each plain name in a summary belonged to at `at`, from "is playing" sightings.
+ * Names get reused (one person's old nickname can be someone else's username today), so
+ * this goes by sightings near the summary, never by current names:
+ *   1. Count each name's sightings per user in the window before `at`.
+ *   2. Assign the strongest (name, user) pairs first; latest sighting breaks ties. A user
+ *      gets one name per summary, and users in `exclude` (mentioned) get none.
+ *   3. A name with nothing in the window takes its latest earlier sighting, if any.
+ * @param {{nameKey: string, userId: string, seenAt: Date}[]} sightings
+ * @param {string[]} keys name keys to resolve
+ * @returns {Map<string, string>} nameKey -> userId, for the names it could resolve
+ */
+export function assignNames(sightings, keys, at, exclude = new Set()) {
+  const end = at.getTime();
+  const from = end - SIGHTING_WINDOW_MS;
+  const wanted = new Set(keys);
+  const pairs = new Map(); // `${key}\n${userId}` -> {key, userId, count, last, recent}
+  for (const s of sightings) {
+    const t = s.seenAt.getTime();
+    if (!wanted.has(s.nameKey) || t > end) continue;
+    const id = `${s.nameKey}\n${s.userId}`;
+    const p = pairs.get(id) ?? { key: s.nameKey, userId: s.userId, count: 0, last: 0 };
+    if (t >= from) p.count += 1;
+    p.last = Math.max(p.last, t);
+    pairs.set(id, p);
+  }
+  const ranked = [...pairs.values()].sort((a, b) => b.count - a.count || b.last - a.last);
+  const taken = new Set(exclude);
+  const out = new Map();
+  for (const inWindow of [true, false]) {
+    for (const p of ranked) {
+      if ((p.count > 0) !== inWindow || out.has(p.key) || taken.has(p.userId)) continue;
+      // A name seen in the window only falls back to older sightings if all its recent
+      // users were taken.
+      out.set(p.key, p.userId);
+      taken.add(p.userId);
+    }
+  }
+  return out;
+}

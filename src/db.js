@@ -57,23 +57,60 @@ export async function advanceLastMessageId(db, messageId) {
 
 // --- summaries -------------------------------------------------------------
 
-/** Looks up user IDs for name keys seen before. Returns Map<nameKey, userId>. */
-export async function lookupNames(db, keys) {
-  if (keys.length === 0) return new Map();
-  const { rows } = await db.query(
-    'select name_key, user_id from player_names where name_key = any($1)',
-    [keys],
+/** Saves a one-player "is playing" sighting. Safe to repeat. */
+export async function saveSighting(db, { messageId, nameKey, userId, seenAt }) {
+  await db.query(
+    `insert into name_sightings (message_id, name_key, user_id, seen_at) values ($1, $2, $3, $4)
+     on conflict do nothing`,
+    [messageId, nameKey, userId, seenAt],
   );
-  return new Map(rows.map((r) => [r.name_key, r.user_id]));
+}
+
+/** Every sighting of these name keys up to `at`, as {nameKey, userId, seenAt}. */
+export async function sightingsOf(db, keys, at) {
+  if (keys.length === 0) return [];
+  const { rows } = await db.query(
+    `select name_key, user_id, seen_at from name_sightings
+     where name_key = any($1) and seen_at <= $2`,
+    [keys, at],
+  );
+  return rows.map((r) => ({ nameKey: r.name_key, userId: r.user_id, seenAt: r.seen_at }));
 }
 
 /**
- * Saves one summary (results already resolved to user IDs), remembers every name each
- * player was seen under, and schedules daily roasts, all in one transaction.
- * Safe to run twice: results and daily roasts are unique per player and puzzle date.
- * @param aliases Map<nameKey, userId>, only for players in this summary
+ * Clears everything derived from the channel and rewinds catch-up to the start, once per
+ * `version`, so results get re-read with the current matching rules. Posted roasts stay
+ * as history; pending daily roasts are dropped and re-planned by catch-up if still due.
+ * Returns true if this call did the reset. Safe to run on two instances at once.
  */
-export async function saveSummary(pool, { summary, names, aliases = new Map(), dailyRoasts }) {
+export async function resetIngestIfOutdated(pool, version) {
+  return inTransaction(pool, async (client) => {
+    await client.query("select pg_advisory_xact_lock(hashtext('wordle-bot:ingest-reset'))");
+    const { rows } = await client.query("select value from state where key = 'ingest_version'");
+    if (rows[0]?.value === String(version)) return false;
+
+    await client.query('delete from results');
+    await client.query("delete from roasts where kind = 'daily' and status = 'pending'");
+    await client.query(
+      'delete from players p where not exists (select 1 from roasts r where r.user_id = p.user_id)',
+    );
+    // Kept players (they have posted roasts) get first_seen recomputed by catch-up.
+    await client.query('update players set first_seen = current_date');
+    await client.query(
+      `insert into state (key, value) values ('last_message_id', '0'), ('ingest_version', $1)
+       on conflict (key) do update set value = excluded.value`,
+      [String(version)],
+    );
+    return true;
+  });
+}
+
+/**
+ * Saves one summary (results already resolved to user IDs) and schedules daily roasts,
+ * in one transaction.
+ * Safe to run twice: results and daily roasts are unique per player and puzzle date.
+ */
+export async function saveSummary(pool, { summary, names, dailyRoasts }) {
   return inTransaction(pool, async (client) => {
     for (const { userId } of summary.results) {
       await client.query(
@@ -82,14 +119,6 @@ export async function saveSummary(pool, { summary, names, aliases = new Map(), d
            set name = excluded.name,
                first_seen = least(players.first_seen, excluded.first_seen)`,
         [userId, names.get(userId) ?? 'Unknown player', summary.puzzleDate],
-      );
-    }
-
-    for (const [key, userId] of aliases) {
-      await client.query(
-        `insert into player_names (name_key, user_id) values ($1, $2)
-         on conflict (name_key) do update set user_id = excluded.user_id`,
-        [key, userId],
       );
     }
 

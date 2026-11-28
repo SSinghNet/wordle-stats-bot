@@ -28,25 +28,44 @@ was down.
 
 ## Message flow
 
-1. The Wordle app posts its summary in `CHANNEL_ID`.
-2. `src/parser.js` keeps messages from `WORDLE_BOT_ID` that contain the results header, and
+1. The Wordle app posts its summary in `CHANNEL_ID`. During the day it also posts
+   "`<name>` is playing" when someone starts a game (edited later to "was playing", or
+   "`a` and `b` were playing").
+2. A one-player "is/was playing" message is saved as a **sighting** in `name_sightings`: the
+   name as shown that day plus the user ID from the message's interaction metadata (whoever
+   pressed "Play now!"). Multi-player messages are skipped, since the presser isn't always
+   the first name.
+3. `src/parser.js` keeps messages from `WORDLE_BOT_ID` that contain the results header, and
    pulls the score plus every player from lines like `👑 4/6: <@111> @baly \!\!`. X is
    stored as 7. Players are `<@id>` mentions or plain, markdown-escaped display names.
-3. Puzzle date = the message's date in `GROUP_TIMEZONE` minus one day (each summary covers
+4. Puzzle date = the message's date in `GROUP_TIMEZONE` minus one day (each summary covers
    yesterday).
-4. Plain names are always matched to a player (`resolveResults` in `src/ingest.js`), in order:
-   names of people mentioned in the same message, names remembered in `player_names`, then
-   an exact match from Discord's member search (nickname, display name, or username). If
-   nothing matches, for example someone who left the server, the score is kept under a
-   `name:<name>` placeholder player whose roasts name them in bold without a ping.
-5. `saveSummary` upserts players, remembers every name they were seen under, inserts results
-   with `on conflict do nothing`, and schedules the daily roasts, in one transaction.
-6. `last_message_id` in `state` moves forward, so the next start resumes from there. Catch-up
+5. Plain names are matched by user ID, never by anyone's current name (`resolveResults` in
+   `src/ingest.js`, `assignNames` in `src/names.js`). People rename, and names get reused:
+   one player's old nickname can be another player's username today. So each plain name
+   goes to the user it was sighted under most often in the 7 days before the summary
+   (latest sighting breaks ties). The summary's names are assigned together, strongest
+   first; a user gets at most one name, and users mentioned in the summary get none. A name
+   with no sighting that week takes its latest earlier sighting.
+6. Only a fresh summary (under 2 days old, so live ones) with an unsighted name falls back to
+   current names: people mentioned in the same message, then an exact match from Discord's
+   member search. Anything else is kept under a `name:<name>` placeholder player whose
+   roasts name them in bold without a ping.
+7. `saveSummary` upserts players, inserts results with `on conflict do nothing`, and
+   schedules the daily roasts, in one transaction.
+8. `last_message_id` in `state` moves forward, so the next start resumes from there. Catch-up
    saves it once per 100-message batch rather than per message, and logs progress every 5000
    messages.
 
-Checked against the real channel (Nov 2026): 162 summaries, 610 scores, 87 of them plain
-names; all 87 matched a server member and none needed a placeholder.
+Checked against the real channel's full history (Nov 2026): 1,433 one-player sightings and
+291 plain names in summaries. 290 resolve from sightings, each name to one consistent player
+per period (including one player's two successive nicknames). The one miss is the first
+summary, posted before any "is playing" message existed; it gets a placeholder.
+
+`INGEST_VERSION` in `src/ingest.js` is stored in `state`. When the code's version is newer,
+the next start clears results, pending daily posts and players with no posted roasts, then
+rewinds `last_message_id` to `0`, so catch-up rebuilds everything from the channel under the
+new rules. Bump it when a matching fix should apply to history.
 
 On the very first start `last_message_id` is missing, so the catch-up reads the channel from its
 first message. That's the backfill. Summaries whose window has closed get no posts.
@@ -153,10 +172,10 @@ See `supabase/migrations/`.
 | Table | Holds |
 | --- | --- |
 | `players` | Discord user ID (or a `name:` placeholder), display name, first puzzle date |
-| `player_names` | Every lower-cased name a player has been seen under → their user ID |
+| `name_sightings` | One-player "is playing" messages: name key, user ID, time seen |
 | `results` | One row per player per puzzle date; primary key `(user_id, puzzle_date)` |
 | `roasts` | The queue and the history: kind, player, puzzle date, `run_at`, status, attempts, body |
-| `state` | `last_message_id`, `general_planned_until` |
+| `state` | `last_message_id`, `general_planned_until`, `ingest_version` |
 
 RLS is on with no policies. The bot connects as `postgres`, which bypasses RLS; the public
 Data API sees nothing.
@@ -175,4 +194,7 @@ Data API sees nothing.
 ## Known limits
 
 - A placeholder player isn't merged into the real player if their name matches someone
-  later. That hasn't happened in the channel's history so far.
+  later.
+- A plain name for someone who only ever joined other people's games (never pressed "Play
+  now!" first) has no sightings. In a fresh summary it falls back to current names; in
+  history it becomes a placeholder.

@@ -74,8 +74,9 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 - **Keep docs in step.** A behavior change updates `docs/plan.md` (and the linked build plan).
 
 - **Every player in a summary is matched.** The Wordle app lists some players as plain
-  display names instead of mentions. Never drop them: resolve through `player_names` and
-  member search, and fall back to a `name:` placeholder. Test fixtures use made-up names,
+  display names instead of mentions. Never drop them, and never match them against anyone's
+  current name (names get reused). Resolve them by user ID from dated "is playing"
+  sightings (`name_sightings`), and fall back to a `name:` placeholder. Test fixtures use made-up names,
   because the repo is public.
 
 ## Agent skills
