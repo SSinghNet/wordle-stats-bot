@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatLeaderboard } from '../src/leaderboard.js';
-import { MAX_ROAST_CHARS, roastMessage, sanitizeRoast } from '../src/roast.js';
+import { MAX_ROAST_CHARS, careerFacts, roastMessage, sanitizeRoast, dailyFacts, dailyRoastMessages } from '../src/roast.js';
 
 test('sanitizeRoast strips anything that could ping', () => {
   const out = sanitizeRoast('"Hey @everyone, <@123> and <@&456> in <#789>: @here nice X."');
   assert.equal(out.includes('@'), false);
   assert.equal(out.includes('<'), false);
-  assert.equal(out, 'Hey everyone, and in : here nice X.');
+  assert.equal(out, 'hey everyone, and in : here nice x.');
 });
 
 test('sanitizeRoast caps the length at a word boundary', () => {
@@ -24,29 +23,37 @@ test('roastMessage pings only its player', () => {
   });
 });
 
-test('formatLeaderboard ranks regulars and lists players with too few games', () => {
-  const text = formatLeaderboard('month', {
-    days: 10,
-    rows: [
-      { name: 'Ana', avg_score: 3.2, played: 10, fails: 0, crowns: 4 },
-      { name: 'Ben', avg_score: 3.5, played: 6, fails: 1, crowns: 2 },
-      { name: 'Cy', avg_score: 2.0, played: 2, fails: 0, crowns: 2 },
-    ],
-  });
-  assert.equal(
-    text,
-    [
-      '**Wordle leaderboard: This month**',
-      '10 puzzles so far',
-      '',
-      '**1.** Ana — avg 3.20 · 10 played · 0 X · 👑 4',
-      '**2.** Ben — avg 3.50 · 6 played · 1 X · 👑 2',
-      '',
-      'Not enough games: Cy (2)',
-    ].join('\n'),
-  );
+test('daily prompts only carry 1/6, X, and first or last place', () => {
+  const base = { scoreValue: 4, rank: 3, groupSize: 6 };
+  assert.deepEqual(dailyFacts(base), []);
+  assert.deepEqual(dailyFacts({ ...base, scoreValue: 1, rank: 1 }), [
+    'they got it in one guess (1/6)',
+    "they had the group's best score that day",
+  ]);
+  assert.deepEqual(dailyFacts({ ...base, scoreValue: 7, rank: 6 }), [
+    'they failed it (x/6)',
+    "they had the group's worst score that day",
+  ]);
+  assert.deepEqual(dailyFacts({ scoreValue: 3, rank: 1, groupSize: 1 }), []); // alone isn't "first"
+  const [, user] = dailyRoastMessages('ana', base, [], 0);
+  assert.equal(/\d\/6|average|streak/.test(user.content), false);
 });
 
-test('formatLeaderboard with no games', () => {
-  assert.equal(formatLeaderboard('week', { days: 0, rows: [] }), '**Wordle leaderboard: This week**\nNo games yet.');
+test('general prompts only say best or worst record', () => {
+  assert.deepEqual(careerFacts({ rank: 1, total: 12 }), ['they have the best record in the group']);
+  assert.deepEqual(careerFacts({ rank: 12, total: 12 }), ['they have the worst record in the group']);
+  assert.deepEqual(careerFacts({ rank: 5, total: 12 }), []);
+  assert.deepEqual(careerFacts({ rank: null, total: 12 }), []);
+});
+
+test('sanitizeRoast removes emojis and reasoning tags', () => {
+  assert.equal(sanitizeRoast('<think>plan</think>you ate that 🎉🐶 ✨ fr 👍🏽'), 'you ate that fr');
+});
+
+test('every prompt says to speak directly to them, with no emojis', () => {
+  for (const level of [-5, 0, 5]) {
+    const [system] = dailyRoastMessages('ana', { scoreValue: 4, rank: 2, groupSize: 3 }, [], level);
+    assert.match(system.content, /second person/);
+    assert.match(system.content, /no emojis/);
+  }
 });

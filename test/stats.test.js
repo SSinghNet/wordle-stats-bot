@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { careerStats, dailyStats } from '../src/stats.js';
+import { careerSentiment, careerStats, dailySentiment, dailyStats } from '../src/stats.js';
 
 const history = [
   { puzzle_date: '2026-11-10', score: 4 },
@@ -57,4 +57,44 @@ test('careerStats', () => {
   assert.equal(stats.crowns, 2);
   assert.equal(stats.longestStreak, 4);
   assert.equal(careerStats('me', [], 0), null);
+});
+
+const day = (over) => ({ scoreValue: 4, rank: 2, groupSize: 5, flag: null, average30: 4, ...over });
+
+test('dailySentiment: average games are neutral, extremes need everything to line up', () => {
+  assert.equal(dailySentiment(day()), 0);
+  assert.equal(dailySentiment(day({ scoreValue: 3 })), 2);
+  assert.equal(dailySentiment(day({ scoreValue: 5, rank: 3 })), -2);
+  // A 2/6 that beats their usual is already the top; so is a crowned best-ever 1/6.
+  assert.equal(dailySentiment(day({ scoreValue: 2 })), 5);
+  assert.equal(dailySentiment(day({ scoreValue: 1, rank: 1, flag: 'best score ever' })), 5);
+  // A plain X is bad; it takes dead last on top of it to reach -5.
+  assert.equal(dailySentiment(day({ scoreValue: 7, rank: 4 })), -4);
+  assert.equal(dailySentiment(day({ scoreValue: 7, rank: 5 })), -5);
+  assert.equal(dailySentiment(day({ scoreValue: 7, rank: 5, flag: 'third bad day in a row' })), -5);
+});
+
+test('dailySentiment is not linear: one score apart can be one level or three', () => {
+  // The bands follow how rare each level is, not equal steps of raw points.
+  const lv = (s) => dailySentiment(day({ scoreValue: s }));
+  assert.equal(lv(3) - lv(4), 2);
+  assert.equal(lv(2) - lv(3), 3);
+  assert.equal(lv(4) - lv(5), 2);
+  assert.equal(lv(5) - lv(6), 1);
+  assert.equal(lv(6) - lv(7), 1);
+});
+
+test('careerSentiment scales with the gap to the group average, harsher bands for roasts', () => {
+  const c = (average) => careerSentiment({ average, groupAverage: 4 });
+  assert.equal(c(4), 0);
+  assert.equal(c(3.85), 1);
+  assert.equal(c(3.6), 3);
+  assert.equal(c(3.2), 5);
+  assert.equal(c(4.3), -2);
+  assert.equal(c(4.8), -4);
+  assert.equal(c(5.2), -5);
+  // The same 0.75 gap is +5 above the group but only -4 below it.
+  assert.equal(c(3.25), 5);
+  assert.equal(c(4.75), -4);
+  assert.equal(careerSentiment({ average: 3, groupAverage: null }), 0);
 });

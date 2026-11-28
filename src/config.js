@@ -29,7 +29,7 @@ export function loadConfig(env = process.env) {
     databaseUrl: env.DATABASE_URL,
     databaseCaCert: env.DATABASE_CA_CERT || null,
     groqApiKey: env.GROQ_API_KEY,
-    groqModel: env.GROQ_MODEL || 'openai/gpt-oss-20b',
+    groqModel: env.GROQ_MODEL || 'qwen/qwen3.8-27b',
     timeZone: env.GROUP_TIMEZONE,
     port: Number(env.PORT) || 10000,
   });

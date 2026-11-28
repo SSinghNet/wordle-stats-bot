@@ -226,6 +226,31 @@ export async function dayScores(db, puzzleDate) {
   return rows;
 }
 
+/** Average score across every game anyone has played (X = 7), to two decimals. */
+export async function groupAverage(db) {
+  const { rows } = await db.query('select round(avg(score)::numeric, 2)::float as avg from results');
+  return rows[0].avg;
+}
+
+/**
+ * Where a player's average ranks among regulars (10+ games), best first.
+ * Returns {rank, total}; rank is null if the player has fewer than 10 games.
+ */
+export async function careerStanding(db, userId) {
+  const { rows } = await db.query(
+    `with avgs as (
+       select user_id, avg(score) as avg from results group by user_id having count(*) >= 10
+     )
+     select (select count(*)::int from avgs) as total,
+            (select 1 + count(*)::int from avgs a, avgs me
+              where me.user_id = $1 and a.avg < me.avg) as rank,
+            exists (select 1 from avgs where user_id = $1) as regular`,
+    [userId],
+  );
+  const { total, rank, regular } = rows[0];
+  return { total, rank: regular ? rank : null };
+}
+
 /** Days on which the player had the group's best score. */
 export async function crownCount(db, userId) {
   const { rows } = await db.query(

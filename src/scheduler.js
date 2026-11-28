@@ -1,9 +1,11 @@
 import {
   claimDueRoast,
+  careerStanding,
   crownCount,
   dayScores,
   ensureGeneralPlan,
   getPlayerName,
+  groupAverage,
   markRoastFailed,
   markRoastPosted,
   pickRandomPlayer,
@@ -19,7 +21,7 @@ import {
   sanitizeRoast,
 } from './roast.js';
 import { planGeneralRoasts } from './schedule.js';
-import { careerStats, dailyStats } from './stats.js';
+import { careerSentiment, careerStats, dailySentiment, dailyStats } from './stats.js';
 
 const TICK_MS = 60_000;
 const MAX_POSTS_PER_TICK = 3;
@@ -35,30 +37,34 @@ async function writeRoast(row, { pool, groq, config }) {
     ]);
     const stats = dailyStats(row.user_id, history, scores, row.puzzle_date);
     if (!stats) throw new Error(`No result for ${row.user_id} on ${row.puzzle_date}`);
-    const text = await complete(groq, config.groqModel, dailyRoastMessages(name, stats, recent));
-    return { userId: row.user_id, name, body: sanitizeRoast(text) };
+    const level = dailySentiment(stats);
+    const text = await complete(groq, config.groqModel, dailyRoastMessages(name, stats, recent, level));
+    return { userId: row.user_id, name, level, body: sanitizeRoast(text) };
   }
 
-  // General roast: the player is picked now, uniformly from everyone who has played.
+  // General post: the player is picked now, uniformly from everyone who has played.
   const player = await pickRandomPlayer(pool);
   if (!player) throw new Error('No players yet');
-  const [history, crowns] = await Promise.all([
+  const [history, crowns, average, standing] = await Promise.all([
     playerHistory(pool, player.user_id),
     crownCount(pool, player.user_id),
+    groupAverage(pool),
+    careerStanding(pool, player.user_id),
   ]);
-  const stats = careerStats(player.user_id, history, crowns);
-  const text = await complete(groq, config.groqModel, generalRoastMessages(player.name, stats, recent));
-  return { userId: player.user_id, name: player.name, body: sanitizeRoast(text) };
+  const stats = careerStats(player.user_id, history, crowns, average);
+  const level = careerSentiment(stats);
+  const text = await complete(groq, config.groqModel, generalRoastMessages(player.name, standing, recent, level));
+  return { userId: player.user_id, name: player.name, level, body: sanitizeRoast(text) };
 }
 
 async function postRoast(row, ctx) {
   try {
-    const { userId, name, body } = await writeRoast(row, ctx);
+    const { userId, name, level, body } = await writeRoast(row, ctx);
     if (!body) throw new Error('Roast was empty after sanitizing');
     const channel = await ctx.client.channels.fetch(ctx.config.postChannelId);
     const sent = await channel.send(roastMessage(userId, body, name));
     await markRoastPosted(ctx.pool, row.id, { userId, body, messageId: sent.id });
-    log.info(`Posted ${row.kind} roast ${row.id} for ${userId}`);
+    log.info(`Posted ${row.kind} post ${row.id} for ${userId} (sentiment ${level})`);
   } catch (err) {
     await markRoastFailed(ctx.pool, row.id);
     log.warn(`Roast ${row.id} failed (attempt ${row.attempts}): ${err.message}`);
