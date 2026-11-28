@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { messageText, parseSummary } from '../src/parser.js';
+import { messageText, nameKey, parseSummary, unescapeMarkdown } from '../src/parser.js';
 
-// Synthetic samples in the format described in docs/plan.md.
-// TODO: replace with real summaries copied from the server.
+// Samples in the exact shape of the server's real summaries, with made-up names and IDs.
 const BOT = '1211781489931452447';
 const opts = { wordleBotId: BOT, timeZone: 'America/New_York' };
 // 2026-11-20 14:00 UTC = 09:00 in New York, so the puzzle is 2026-11-19.
@@ -49,6 +48,35 @@ test('handles bold score markers', () => {
     opts,
   );
   assert.deepEqual(parsed.results, [{ userId: '666666666666666666', score: 1 }]);
+});
+
+test('returns plain, markdown-escaped names alongside mentions', () => {
+  const parsed = parseSummary(
+    summary(
+      [
+        "**Your group is on a 160 day streak!** 🔥🔥🔥 Here are yesterday's results:",
+        '👑 4/6: @kit \\!\\! <@111111111111111111>',
+        '5/6: <@222222222222222222> @léo \\(fr\\)',
+        'X/6: @sam ✮',
+        '6/6: @we r so back🐴 @Kit \\!\\!',
+      ].join('\n'),
+    ),
+    opts,
+  );
+  assert.deepEqual(parsed.results, [
+    { userId: '111111111111111111', score: 4 },
+    { name: 'kit !!', score: 4 },
+    { userId: '222222222222222222', score: 5 },
+    { name: 'léo (fr)', score: 5 },
+    { name: 'sam ✮', score: 7 },
+    { name: 'we r so back🐴', score: 6 },
+    // "Kit !!" is the same name as "kit !!" ignoring case, so it's only counted once.
+  ]);
+});
+
+test('nameKey and unescapeMarkdown', () => {
+  assert.equal(unescapeMarkdown('baly \\!\\! \\(fr\\)'), 'baly !! (fr)');
+  assert.equal(nameKey('  Léo \\(FR\\) '), 'léo (fr)');
 });
 
 test('ignores messages from anyone but the Wordle app', () => {

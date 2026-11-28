@@ -36,7 +36,7 @@ async function writeRoast(row, { pool, groq, config }) {
     const stats = dailyStats(row.user_id, history, scores, row.puzzle_date);
     if (!stats) throw new Error(`No result for ${row.user_id} on ${row.puzzle_date}`);
     const text = await complete(groq, config.groqModel, dailyRoastMessages(name, stats, recent));
-    return { userId: row.user_id, body: sanitizeRoast(text) };
+    return { userId: row.user_id, name, body: sanitizeRoast(text) };
   }
 
   // General roast: the player is picked now, uniformly from everyone who has played.
@@ -48,15 +48,15 @@ async function writeRoast(row, { pool, groq, config }) {
   ]);
   const stats = careerStats(player.user_id, history, crowns);
   const text = await complete(groq, config.groqModel, generalRoastMessages(player.name, stats, recent));
-  return { userId: player.user_id, body: sanitizeRoast(text) };
+  return { userId: player.user_id, name: player.name, body: sanitizeRoast(text) };
 }
 
 async function postRoast(row, ctx) {
   try {
-    const { userId, body } = await writeRoast(row, ctx);
+    const { userId, name, body } = await writeRoast(row, ctx);
     if (!body) throw new Error('Roast was empty after sanitizing');
     const channel = await ctx.client.channels.fetch(ctx.config.postChannelId);
-    const sent = await channel.send(roastMessage(userId, body));
+    const sent = await channel.send(roastMessage(userId, body, name));
     await markRoastPosted(ctx.pool, row.id, { userId, body, messageId: sent.id });
     log.info(`Posted ${row.kind} roast ${row.id} for ${userId}`);
   } catch (err) {

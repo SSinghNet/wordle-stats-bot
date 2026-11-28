@@ -60,8 +60,14 @@ export function sanitizeRoast(text) {
   return out;
 }
 
-/** The Discord message for one roast. Only `userId` may be pinged. */
-export function roastMessage(userId, roast) {
+/**
+ * The Discord message for one roast. Only `userId` may be pinged. A placeholder player
+ * (a plain name that matched nobody in the server) is named in bold instead.
+ */
+export function roastMessage(userId, roast, name) {
+  if (!/^\d{15,25}$/.test(userId)) {
+    return { content: `**${name}** ${roast}`, allowedMentions: { parse: [] } };
+  }
   return {
     content: `<@${userId}> ${roast}`,
     allowedMentions: { users: [userId], parse: [] },

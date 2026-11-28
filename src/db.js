@@ -57,11 +57,23 @@ export async function advanceLastMessageId(db, messageId) {
 
 // --- summaries -------------------------------------------------------------
 
+/** Looks up user IDs for name keys seen before. Returns Map<nameKey, userId>. */
+export async function lookupNames(db, keys) {
+  if (keys.length === 0) return new Map();
+  const { rows } = await db.query(
+    'select name_key, user_id from player_names where name_key = any($1)',
+    [keys],
+  );
+  return new Map(rows.map((r) => [r.name_key, r.user_id]));
+}
+
 /**
- * Saves one parsed summary and schedules its daily roasts, all in one transaction.
+ * Saves one summary (results already resolved to user IDs), remembers every name each
+ * player was seen under, and schedules daily roasts, all in one transaction.
  * Safe to run twice: results and daily roasts are unique per player and puzzle date.
+ * @param aliases Map<nameKey, userId>, only for players in this summary
  */
-export async function saveSummary(pool, { summary, names, dailyRoasts }) {
+export async function saveSummary(pool, { summary, names, aliases = new Map(), dailyRoasts }) {
   return inTransaction(pool, async (client) => {
     for (const { userId } of summary.results) {
       await client.query(
@@ -70,6 +82,14 @@ export async function saveSummary(pool, { summary, names, dailyRoasts }) {
            set name = excluded.name,
                first_seen = least(players.first_seen, excluded.first_seen)`,
         [userId, names.get(userId) ?? 'Unknown player', summary.puzzleDate],
+      );
+    }
+
+    for (const [key, userId] of aliases) {
+      await client.query(
+        `insert into player_names (name_key, user_id) values ($1, $2)
+         on conflict (name_key) do update set user_id = excluded.user_id`,
+        [key, userId],
       );
     }
 

@@ -17,9 +17,10 @@ test('sanitizeRoast caps the length at a word boundary', () => {
 });
 
 test('roastMessage pings only its player', () => {
-  assert.deepEqual(roastMessage('123', 'Nice X.'), {
-    content: '<@123> Nice X.',
-    allowedMentions: { users: ['123'], parse: [] },
+  const id = '111111111111111111';
+  assert.deepEqual(roastMessage(id, 'Nice X.', 'Ana'), {
+    content: `<@${id}> Nice X.`,
+    allowedMentions: { users: [id], parse: [] },
   });
 });
 
