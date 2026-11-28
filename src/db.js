@@ -1,0 +1,247 @@
+import pg from 'pg';
+
+// Return `date` columns as 'YYYY-MM-DD' strings instead of local-midnight Date objects.
+pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
+
+const MAX_ATTEMPTS = 3;
+const RETRY_DELAY = '10 minutes';
+
+export function createPool({ databaseUrl, databaseCaCert }) {
+  return new pg.Pool({
+    connectionString: databaseUrl,
+    max: 3,
+    // Supabase requires TLS. Without its CA cert we still encrypt but can't verify the server.
+    ssl: databaseCaCert ? { ca: databaseCaCert } : { rejectUnauthorized: false },
+  });
+}
+
+async function inTransaction(pool, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const result = await fn(client);
+    await client.query('commit');
+    return result;
+  } catch (err) {
+    await client.query('rollback');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// --- state -----------------------------------------------------------------
+
+export async function getState(db, key) {
+  const { rows } = await db.query('select value from state where key = $1', [key]);
+  return rows[0]?.value ?? null;
+}
+
+export async function setState(db, key, value) {
+  await db.query(
+    `insert into state (key, value) values ($1, $2)
+     on conflict (key) do update set value = excluded.value`,
+    [key, value],
+  );
+}
+
+/** Moves last_message_id forward only; snowflakes compare numerically. */
+export async function advanceLastMessageId(db, messageId) {
+  await db.query(
+    `insert into state (key, value) values ('last_message_id', $1)
+     on conflict (key) do update set value = excluded.value
+     where state.value::numeric < excluded.value::numeric`,
+    [messageId],
+  );
+}
+
+// --- summaries -------------------------------------------------------------
+
+/**
+ * Saves one parsed summary and schedules its daily roasts, all in one transaction.
+ * Safe to run twice: results and daily roasts are unique per player and puzzle date.
+ */
+export async function saveSummary(pool, { summary, names, dailyRoasts }) {
+  return inTransaction(pool, async (client) => {
+    for (const { userId } of summary.results) {
+      await client.query(
+        `insert into players (user_id, name, first_seen) values ($1, $2, $3)
+         on conflict (user_id) do update
+           set name = excluded.name,
+               first_seen = least(players.first_seen, excluded.first_seen)`,
+        [userId, names.get(userId) ?? 'Unknown player', summary.puzzleDate],
+      );
+    }
+
+    let inserted = 0;
+    for (const { userId, score } of summary.results) {
+      const res = await client.query(
+        `insert into results (user_id, puzzle_date, score, message_id) values ($1, $2, $3, $4)
+         on conflict do nothing`,
+        [userId, summary.puzzleDate, score, summary.messageId],
+      );
+      inserted += res.rowCount;
+    }
+
+    let scheduled = 0;
+    for (const { userId, runAt } of dailyRoasts) {
+      const res = await client.query(
+        `insert into roasts (kind, user_id, puzzle_date, run_at) values ('daily', $1, $2, $3)
+         on conflict do nothing`,
+        [userId, summary.puzzleDate, runAt],
+      );
+      scheduled += res.rowCount;
+    }
+
+    return { inserted, scheduled };
+  });
+}
+
+// --- roast queue -----------------------------------------------------------
+
+/** Plans the next week of general roasts if the current plan ends within a day. */
+export async function ensureGeneralPlan(pool, now, plan) {
+  return inTransaction(pool, async (client) => {
+    // Only one instance plans at a time (two can overlap during a deploy).
+    await client.query('select pg_advisory_xact_lock(hashtext($1))', ['general_plan']);
+    const until = await getState(client, 'general_planned_until');
+    const horizon = now.getTime() + 24 * 3600_000;
+    if (until && Date.parse(until) > horizon) return 0;
+
+    const from = until && Date.parse(until) > now.getTime() ? new Date(until) : now;
+    const { runAts, until: nextUntil } = plan(from);
+    for (const runAt of runAts) {
+      await client.query(`insert into roasts (kind, run_at) values ('general', $1)`, [runAt]);
+    }
+    await setState(client, 'general_planned_until', nextUntil.toISOString());
+    return runAts.length;
+  });
+}
+
+/** Puts roasts stuck in `posting` (the bot died mid-post) back in the queue. */
+export async function releaseStuckRoasts(db) {
+  const { rowCount } = await db.query(
+    `update roasts set status = 'pending'
+     where status = 'posting' and run_at < now() - interval '10 minutes'`,
+  );
+  return rowCount;
+}
+
+/** Claims the oldest due roast. `skip locked` stops two instances claiming the same row. */
+export async function claimDueRoast(db) {
+  const { rows } = await db.query(
+    `update roasts set status = 'posting', attempts = attempts + 1
+     where id = (
+       select id from roasts
+       where status = 'pending' and run_at <= now()
+       order by run_at
+       limit 1
+       for update skip locked
+     )
+     returning id, kind, user_id, puzzle_date, attempts`,
+  );
+  return rows[0] ?? null;
+}
+
+export async function markRoastPosted(db, id, { userId, body, messageId }) {
+  await db.query(
+    `update roasts
+     set status = 'posted', user_id = $2, body = $3, message_id = $4, posted_at = now()
+     where id = $1`,
+    [id, userId, body, messageId],
+  );
+}
+
+/** Retries 10 minutes later, or gives up after MAX_ATTEMPTS. */
+export async function markRoastFailed(db, id) {
+  await db.query(
+    `update roasts
+     set status = case when attempts >= $2 then 'failed' else 'pending' end,
+         run_at = now() + interval '${RETRY_DELAY}'
+     where id = $1`,
+    [id, MAX_ATTEMPTS],
+  );
+}
+
+export async function recentRoastBodies(db, limit = 5) {
+  const { rows } = await db.query(
+    `select body from roasts where status = 'posted' order by posted_at desc limit $1`,
+    [limit],
+  );
+  return rows.map((r) => r.body);
+}
+
+// --- players and stats -----------------------------------------------------
+
+/** A uniformly random player who has at least one result. */
+export async function pickRandomPlayer(db) {
+  const { rows } = await db.query(
+    `select p.user_id, p.name from players p
+     where exists (select 1 from results r where r.user_id = p.user_id)
+     order by random() limit 1`,
+  );
+  return rows[0] ?? null;
+}
+
+export async function getPlayerName(db, userId) {
+  const { rows } = await db.query('select name from players where user_id = $1', [userId]);
+  return rows[0]?.name ?? 'Unknown player';
+}
+
+/** Every game a player has played, oldest first. */
+export async function playerHistory(db, userId) {
+  const { rows } = await db.query(
+    'select puzzle_date, score from results where user_id = $1 order by puzzle_date',
+    [userId],
+  );
+  return rows;
+}
+
+/** Everyone's score on one puzzle, for ranking a daily roast. */
+export async function dayScores(db, puzzleDate) {
+  const { rows } = await db.query(
+    'select user_id, score from results where puzzle_date = $1',
+    [puzzleDate],
+  );
+  return rows;
+}
+
+/** Days on which the player had the group's best score. */
+export async function crownCount(db, userId) {
+  const { rows } = await db.query(
+    `select count(*)::int as crowns
+     from results r
+     join (select puzzle_date, min(score) as best from results group by puzzle_date) b
+       using (puzzle_date)
+     where r.user_id = $1 and r.score = b.best`,
+    [userId],
+  );
+  return rows[0].crowns;
+}
+
+export async function leaderboardRows(db, startDate) {
+  const { rows } = await db.query(
+    `with period as (
+       select * from results where puzzle_date >= $1
+     ), best as (
+       select puzzle_date, min(score) as best from period group by puzzle_date
+     )
+     select p.user_id,
+            pl.name,
+            round(avg(p.score)::numeric, 2)::float as avg_score,
+            count(*)::int as played,
+            (count(*) filter (where p.score = 7))::int as fails,
+            (count(*) filter (where p.score = b.best))::int as crowns
+     from period p
+     join best b using (puzzle_date)
+     join players pl using (user_id)
+     group by p.user_id, pl.name
+     order by avg_score asc, played desc`,
+    [startDate],
+  );
+  const { rows: days } = await db.query(
+    'select count(distinct puzzle_date)::int as days from results where puzzle_date >= $1',
+    [startDate],
+  );
+  return { rows, days: days[0].days };
+}
