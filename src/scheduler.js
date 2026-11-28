@@ -1,0 +1,97 @@
+import {
+  claimDueRoast,
+  crownCount,
+  dayScores,
+  ensureGeneralPlan,
+  getPlayerName,
+  markRoastFailed,
+  markRoastPosted,
+  pickRandomPlayer,
+  playerHistory,
+  recentRoastBodies,
+} from './db.js';
+import { complete } from './groq.js';
+import { log } from './log.js';
+import {
+  dailyRoastMessages,
+  generalRoastMessages,
+  roastMessage,
+  sanitizeRoast,
+} from './roast.js';
+import { planGeneralRoasts } from './schedule.js';
+import { careerStats, dailyStats } from './stats.js';
+
+const TICK_MS = 60_000;
+const MAX_POSTS_PER_TICK = 3;
+
+async function writeRoast(row, { pool, groq, config }) {
+  const recent = await recentRoastBodies(pool);
+
+  if (row.kind === 'daily') {
+    const [name, history, scores] = await Promise.all([
+      getPlayerName(pool, row.user_id),
+      playerHistory(pool, row.user_id),
+      dayScores(pool, row.puzzle_date),
+    ]);
+    const stats = dailyStats(row.user_id, history, scores, row.puzzle_date);
+    if (!stats) throw new Error(`No result for ${row.user_id} on ${row.puzzle_date}`);
+    const text = await complete(groq, config.groqModel, dailyRoastMessages(name, stats, recent));
+    return { userId: row.user_id, body: sanitizeRoast(text) };
+  }
+
+  // General roast: the player is picked now, uniformly from everyone who has played.
+  const player = await pickRandomPlayer(pool);
+  if (!player) throw new Error('No players yet');
+  const [history, crowns] = await Promise.all([
+    playerHistory(pool, player.user_id),
+    crownCount(pool, player.user_id),
+  ]);
+  const stats = careerStats(player.user_id, history, crowns);
+  const text = await complete(groq, config.groqModel, generalRoastMessages(player.name, stats, recent));
+  return { userId: player.user_id, body: sanitizeRoast(text) };
+}
+
+async function postRoast(row, ctx) {
+  try {
+    const { userId, body } = await writeRoast(row, ctx);
+    if (!body) throw new Error('Roast was empty after sanitizing');
+    const channel = await ctx.client.channels.fetch(ctx.config.postChannelId);
+    const sent = await channel.send(roastMessage(userId, body));
+    await markRoastPosted(ctx.pool, row.id, { userId, body, messageId: sent.id });
+    log.info(`Posted ${row.kind} roast ${row.id} for ${userId}`);
+  } catch (err) {
+    await markRoastFailed(ctx.pool, row.id);
+    log.warn(`Roast ${row.id} failed (attempt ${row.attempts}): ${err.message}`);
+  }
+}
+
+async function tick(ctx) {
+  const planned = await ensureGeneralPlan(ctx.pool, new Date(), (from) => planGeneralRoasts(from));
+  if (planned) log.info(`Planned ${planned} general roasts for the coming week`);
+
+  for (let i = 0; i < MAX_POSTS_PER_TICK; i++) {
+    const row = await claimDueRoast(ctx.pool);
+    if (!row) break;
+    await postRoast(row, ctx);
+  }
+}
+
+/** Posts due roasts every minute. Returns a function that stops the loop. */
+export function startScheduler(ctx) {
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await tick(ctx);
+    } catch (err) {
+      log.error('Scheduler tick failed:', err);
+    } finally {
+      running = false;
+    }
+  };
+
+  const timer = setInterval(run, TICK_MS);
+  run();
+  return () => clearInterval(timer);
+}
