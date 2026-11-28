@@ -1,0 +1,32 @@
+# Render Blueprint: one free web service that runs the bot.
+# Free web services sleep after 15 minutes without inbound traffic, so a
+# cron-job.org job calls /health every 10 minutes (see docs/setup.md).
+services:
+  - type: web
+    name: wordle-stats-bot
+    runtime: node
+    plan: free
+    region: ohio # same region as the Supabase project (East US, Ohio)
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      # Secrets and IDs: Render asks for these when the Blueprint is created.
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: CHANNEL_ID
+        sync: false
+      - key: POST_CHANNEL_ID
+        sync: false
+      - key: WORDLE_BOT_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROUP_TIMEZONE
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
