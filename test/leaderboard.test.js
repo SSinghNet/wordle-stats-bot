@@ -4,7 +4,6 @@ import { ActionRowBuilder, EmbedBuilder } from 'discord.js';
 import {
   DEFAULT_STATE,
   LEADERBOARD_COLOR,
-  LEGEND,
   PAGE_SIZE,
   SORTS,
   encodeId,
@@ -13,8 +12,8 @@ import {
   leaderboardMessage,
   parseId,
   sortRows,
+  rankedLines,
   stateFromComponent,
-  tableLines,
 } from '../src/leaderboard.js';
 
 const ANA = '111111111111111111';
@@ -33,7 +32,7 @@ const fourPlayers = {
   ],
 };
 
-const footer = (days, sorted) => `${days} puzzles so far · sorted by ${sorted} · X counts as 7 · ${LEGEND}`;
+const footer = (days, sorted) => `${days} puzzles so far · sorted by ${sorted} · X counts as 7`;
 const month = (fields = {}) => ({ ...DEFAULT_STATE, ...fields });
 const lines = (board, state) => leaderboardEmbed(board, state).description.split('\n');
 
@@ -50,16 +49,15 @@ const crowd = {
   ),
 };
 
-test('the default view is an aligned table of regulars, then players with too few games', () => {
+test('the default view ranks regulars, then lists players with too few games', () => {
   assert.deepEqual(leaderboardEmbed(fourPlayers, month()), {
     title: 'Wordle leaderboard · This month',
     color: LEADERBOARD_COLOR,
     footer: { text: footer(10, 'average score') },
     description: [
-      '`#   avg  gp  x  top`',
-      `\`1  3.20  10  0    4\` 🥇 <@${ANA}>`,
-      `\`2  3.50   6  1    2\` 🥈 <@${BEN}>`,
-      '`3  4.00   5  0    1` 🥉 **Cy**',
+      `🥇 <@${ANA}> — **3.20 avg** · 10 played · 0 X · 👑 4`,
+      `🥈 <@${BEN}> — **3.50 avg** · 6 played · 1 X · 👑 2`,
+      '🥉 **Cy** — **4.00 avg** · 5 played · 0 X · 👑 1',
       '',
       '**Not enough games** (fewer than 5)',
       `<@${DEV}> (2)`,
@@ -69,62 +67,56 @@ test('the default view is an aligned table of regulars, then players with too fe
 
 test('showing everyone ranks every player and drops the "not enough games" list', () => {
   assert.deepEqual(lines(fourPlayers, month({ show: 'all' })), [
-    '`#   avg  gp  x  top`',
-    `\`1  2.00   2  0    2\` 🥇 <@${DEV}>`,
-    `\`2  3.20  10  0    4\` 🥈 <@${ANA}>`,
-    `\`3  3.50   6  1    2\` 🥉 <@${BEN}>`,
-    '`4  4.00   5  0    1` **Cy**',
+    `🥇 <@${DEV}> — **2.00 avg** · 2 played · 0 X · 👑 2`,
+    `🥈 <@${ANA}> — **3.20 avg** · 10 played · 0 X · 👑 4`,
+    `🥉 <@${BEN}> — **3.50 avg** · 6 played · 1 X · 👑 2`,
+    '**4.** **Cy** — **4.00 avg** · 5 played · 0 X · 👑 1',
   ]);
 });
 
-test('the sorted-by column always comes right after the rank', () => {
+test('the sorted-by stat comes first, in bold', () => {
   const wins = leaderboardEmbed(fourPlayers, month({ sort: 'wins', show: 'all' }));
   assert.deepEqual(wins.description.split('\n'), [
-    '`#  win%   avg  gp  x  top`',
-    `\`1  100%  3.20  10  0    4\` 🥇 <@${ANA}>`,
-    '`2  100%  4.00   5  0    1` 🥈 **Cy**',
-    `\`3  100%  2.00   2  0    2\` 🥉 <@${DEV}>`,
-    `\`4   83%  3.50   6  1    2\` <@${BEN}>`,
+    `🥇 <@${ANA}> — **100% wins** · 3.20 avg · 10 played · 0 X · 👑 4`,
+    '🥈 **Cy** — **100% wins** · 4.00 avg · 5 played · 0 X · 👑 1',
+    `🥉 <@${DEV}> — **100% wins** · 2.00 avg · 2 played · 0 X · 👑 2`,
+    `**4.** <@${BEN}> — **83% wins** · 3.50 avg · 6 played · 1 X · 👑 2`,
   ]);
   assert.equal(wins.footer.text, footer(10, 'win rate'));
 
-  const best = lines(fourPlayers, month({ sort: 'best', show: 'all' }));
-  assert.equal(best[0], '`#  best   avg  gp  x  top`');
-  assert.equal(best[1], `\`1   1/6  2.00   2  0    2\` 🥇 <@${DEV}>`);
-  assert.equal(lines(fourPlayers, month({ sort: 'aces' }))[0], '`#  1-2   avg  gp  x  top`');
-  assert.equal(lines(fourPlayers, month({ sort: 'crowns' }))[0], '`#  top   avg  gp  x`');
-  assert.equal(lines(fourPlayers, month({ sort: 'played' }))[0], '`#  gp   avg  x  top`');
-  assert.equal(lines(fourPlayers, month({ sort: 'fails' }))[0], '`#  x   avg  gp  top`');
+  assert.equal(lines(fourPlayers, month({ sort: 'best', show: 'all' }))[0], `🥇 <@${DEV}> — **best 1/6** · 2.00 avg · 2 played · 0 X · 👑 2`);
+  assert.equal(lines(fourPlayers, month({ sort: 'aces' }))[0], `🥇 <@${BEN}> — **2 in 1–2** · 3.50 avg · 6 played · 1 X · 👑 2`);
+  // A base stat that leads is not repeated later in the line.
+  assert.equal(lines(fourPlayers, month({ sort: 'crowns' }))[0], `🥇 <@${ANA}> — **👑 4** · 3.20 avg · 10 played · 0 X`);
+  assert.equal(lines(fourPlayers, month({ sort: 'played' }))[0], `🥇 <@${ANA}> — **10 played** · 3.20 avg · 0 X · 👑 4`);
+  assert.equal(lines(fourPlayers, month({ sort: 'fails' }))[0], `🥇 <@${ANA}> — **0 X** · 3.20 avg · 10 played · 👑 4`);
 });
 
-test('table columns widen for 2-digit ranks and 3-digit counts', () => {
+test('rankedLines: ranks continue from firstRank and X shows for a best of 7', () => {
   const rows = [
     row({ user_id: ANA, name: 'Ana', avg_score: 3.456, played: 123, fails: 17, crowns: 45 }),
     row({ user_id: BEN, name: 'Ben', avg_score: 4, played: 9, fails: 0, crowns: 0, best: 7 }),
   ];
-  assert.deepEqual(tableLines(rows, { firstRank: 9, sort: 'avg', order: 'n' }), [
-    '`#    avg   gp   x  top`',
-    `\`9   3.46  123  17   45\` <@${ANA}>`,
-    `\`10  4.00    9   0    0\` <@${BEN}>`,
+  assert.deepEqual(rankedLines(rows, { firstRank: 9, sort: 'avg', order: 'n' }), [
+    `**9.** <@${ANA}> — **3.46 avg** · 123 played · 17 X · 👑 45`,
+    `**10.** <@${BEN}> — **4.00 avg** · 9 played · 0 X · 👑 0`,
   ]);
-  // Every code span on a page has the same width, header included.
-  const table = tableLines(rows, { firstRank: 99, sort: 'best', order: 'n' });
-  assert.equal(new Set(table.map((l) => l.split('`')[1].length)).size, 1);
-  assert.ok(table[2].startsWith('`100     X'));
-  // Code spans never start or end with a space, which Markdown would trim.
-  for (const l of table) assert.match(l.split('`')[1], /^\S.*\S$/);
+  assert.deepEqual(rankedLines(rows, { firstRank: 99, sort: 'best', order: 'n' }), [
+    `**99.** <@${ANA}> — **best 3/6** · 3.46 avg · 123 played · 17 X · 👑 45`,
+    `**100.** <@${BEN}> — **best X** · 4.00 avg · 9 played · 0 X · 👑 0`,
+  ]);
 });
 
 test('a medal goes only on the top 3 and only in the natural order', () => {
-  const rows = fourPlayers.rows.slice(0, 1);
-  assert.ok(tableLines(rows, { firstRank: 1, sort: 'avg', order: 'n' })[1].endsWith(`\` 🥇 <@${ANA}>`));
-  assert.ok(tableLines(rows, { firstRank: 1, sort: 'avg', order: 'r' })[1].endsWith(`\` <@${ANA}>`));
-  assert.ok(tableLines(rows, { firstRank: 4, sort: 'avg', order: 'n' })[1].endsWith(`\` <@${ANA}>`));
+  const marker = (l) => l.split(' ')[0];
+  assert.deepEqual(rankedLines(fourPlayers.rows, { firstRank: 1, sort: 'avg', order: 'n' }).map(marker), ['🥇', '🥈', '🥉', '**4.**']);
+  assert.deepEqual(rankedLines(fourPlayers.rows, { firstRank: 1, sort: 'avg', order: 'r' }).map(marker), ['**1.**', '**2.**', '**3.**', '**4.**']);
+  assert.equal(rankedLines(fourPlayers.rows.slice(0, 1), { firstRank: 4, sort: 'avg', order: 'n' })[0], `**4.** <@${ANA}> — **3.20 avg** · 10 played · 0 X · 👑 4`);
 });
 
 test('reversed views drop the medals and say so in the footer', () => {
   const embed = leaderboardEmbed(fourPlayers, month({ order: 'r' }));
-  assert.equal(embed.description.split('\n')[1], '`1  4.00   5  0    1` **Cy**');
+  assert.equal(embed.description.split('\n')[0], '**1.** **Cy** — **4.00 avg** · 5 played · 0 X · 👑 1');
   assert.equal(embed.footer.text, footer(10, 'average score, reversed'));
 });
 
@@ -149,20 +141,22 @@ test('sortRows: every sort has a direction and tie-breaks', () => {
 
 test('pages hold 10 players, ranks continue, and the short list sits on the last page', () => {
   const first = lines(crowd, month());
-  assert.equal(first.length, PAGE_SIZE + 1);
-  assert.ok(first[1].includes('🥇'));
+  assert.equal(first.length, PAGE_SIZE);
+  assert.ok(first[0].startsWith('🥇 '));
+  assert.ok(first[3].startsWith('**4.** '));
   assert.ok(!first.join('\n').includes('Not enough games'));
 
   const last = lines(crowd, month({ page: 2 }));
-  assert.equal(last[0], '`#    avg  gp  x  top`');
-  assert.ok(last[1].startsWith('`21  3.20  10'));
-  assert.ok(last[2].startsWith('`22  3.21  10'));
-  assert.equal(last[4], '**Not enough games** (fewer than 5)');
-  assert.equal(last[5].split(', ').length, 3);
+  assert.ok(last[0].startsWith('**21.** '));
+  assert.ok(last[0].endsWith(' — **3.20 avg** · 10 played · 0 X · 👑 0'));
+  assert.ok(last[1].startsWith('**22.** '));
+  assert.ok(last[1].includes('**3.21 avg**'));
+  assert.equal(last[3], '**Not enough games** (fewer than 5)');
+  assert.equal(last[4].split(', ').length, 3);
 });
 
 test('a page past the end is clamped to the last page', () => {
-  assert.ok(lines(crowd, month({ page: 99 }))[1].startsWith('`21 '));
+  assert.ok(lines(crowd, month({ page: 99 }))[0].startsWith('**21.** '));
   const [, , nav] = leaderboardComponents(crowd, month({ page: 99 }));
   assert.equal(nav.components[1].label, '3 / 3');
 });
@@ -277,7 +271,7 @@ test('nobody has played enough', () => {
 
 test('placeholder names are bold with markdown escaped', () => {
   const board = { days: 1, rows: [row({ user_id: 'name:a_b', name: 'a_b*', avg_score: 4, played: 1 })] };
-  assert.ok(leaderboardEmbed(board, month()).description.endsWith('` 🥇 **a\\_b\\***'));
+  assert.equal(leaderboardEmbed(board, month()).description, '🥇 **a\\_b\\*** — **4.00 avg** · 1 played · 0 X · 👑 0');
 });
 
 test('the "not enough games" list stays inside the embed description limit', () => {
@@ -305,5 +299,5 @@ test('long periods cap the regulars threshold at REGULAR_CAP games', () => {
   const { embeds } = leaderboardMessage({ rows, days: 500 }, { ...DEFAULT_STATE, period: 'all' });
   const text = (embeds[0].data ?? embeds[0]).description;
   assert.match(text, /fewer than 20/);
-  assert.match(text, /^`1 .*<@111111111111111111>$/m);
+  assert.match(text, /^🥇 <@111111111111111111> — /m);
 });

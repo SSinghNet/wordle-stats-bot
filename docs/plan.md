@@ -125,11 +125,11 @@ Options: `period` (`week`, `month` default, `year`, `all`; calendar periods in `
 weeks start on Monday) and `sort` (below). One SQL query, no LLM call, so it answers well inside
 Discord's 3-second limit.
 
-The reply is a Wordle-green embed. Rows are a table: padded inline code (`#`, the sorted-by
-column, then avg, gp, x, top) followed by a medal for the top 3 and the player linked as `<@id>`
-(code spans can't hold links, so the name goes last). Mentions in embeds never ping, and every
+The reply is a Wordle-green embed with one line per player: a medal for the top 3 (or the
+rank), the player linked as `<@id>`, then their stats with the sorted-by stat first in bold, e.g.
+`🥇 <@id> — **3.75 avg** · 24 played · 0 X · 👑 13`. Mentions in embeds never ping, and every
 reply sets `allowedMentions: { parse: [] }`. Placeholder players are bold. The footer has the
-puzzle count, the sort and a column legend. X counts as 7.
+puzzle count and the sort. X counts as 7.
 
 Sorts, each best first with tie-breaks: average (then games played), games played (then
 average), win rate (then games, average), crowns (then average), solved in 1 or 2 (then

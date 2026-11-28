@@ -107,43 +107,31 @@ const playerLabel = (row) => (isDiscordId(row.user_id) ? `<@${row.user_id}>` : `
 
 const scoreText = (score) => (score === 7 ? 'X' : `${score}/6`);
 
-/** Table columns: header and cell text. Cells hold only ASCII so they line up in monospace. */
-const COLUMNS = {
-  avg: { head: 'avg', cell: (r) => r.avg_score.toFixed(2) },
-  played: { head: 'gp', cell: (r) => String(r.played) },
-  fails: { head: 'x', cell: (r) => String(r.fails) },
-  crowns: { head: 'top', cell: (r) => String(r.crowns) },
-  winRate: { head: 'win%', cell: (r) => `${Math.round(winRate(r) * 100)}%` },
-  aces: { head: '1-2', cell: (r) => String(r.aces) },
-  best: { head: 'best', cell: (r) => scoreText(r.best) },
+/** Each stat as it reads on a row, e.g. "3.75 avg". */
+const STATS = {
+  avg: (r) => `${r.avg_score.toFixed(2)} avg`,
+  played: (r) => `${r.played} played`,
+  fails: (r) => `${r.fails} X`,
+  crowns: (r) => `👑 ${r.crowns}`,
+  winRate: (r) => `${Math.round(winRate(r) * 100)}% wins`,
+  aces: (r) => `${r.aces} in 1–2`,
+  best: (r) => `best ${scoreText(r.best)}`,
 };
-const BASE_COLUMNS = ['avg', 'played', 'fails', 'crowns'];
-export const LEGEND = 'gp games · x fails · top days with the best score';
+const BASE_STATS = ['avg', 'played', 'fails', 'crowns'];
 
 /**
- * The ranked rows as an aligned table. Discord has no tables and `<@id>` doesn't render in
- * code, so each line is a padded inline-code cell run, then the medal and the linked name.
- * The sorted-by column always comes right after the rank. Widths fit the widest cell.
+ * One line per ranked player: rank, medal, linked name, then stats. The sorted-by stat
+ * comes first, in bold.
  */
-export function tableLines(rows, { firstRank, sort, order }) {
+export function rankedLines(rows, { firstRank, sort, order }) {
   const lead = SORTS[sort].by[0][0];
-  const keys = [lead, ...BASE_COLUMNS.filter((k) => k !== lead)];
-  const ranks = rows.map((_, i) => String(firstRank + i));
-  const columns = [
-    { head: '#', cells: ranks, align: 'left' },
-    ...keys.map((k) => ({ head: COLUMNS[k].head, cells: rows.map(COLUMNS[k].cell), align: 'right' })),
-  ];
-  for (const c of columns) c.width = Math.max(c.head.length, ...c.cells.map((x) => x.length));
-  const pad = (c, text) => (c.align === 'left' ? text.padEnd(c.width) : text.padStart(c.width));
-  const line = (texts) => `\`${columns.map((c, i) => pad(c, texts[i])).join('  ')}\``;
-
-  const header = line(columns.map((c) => c.head));
-  const body = rows.map((r, i) => {
+  const rest = BASE_STATS.filter((k) => k !== lead);
+  return rows.map((r, i) => {
     const rank = firstRank + i;
-    const medal = order === 'n' && rank <= 3 ? `${MEDALS[rank - 1]} ` : '';
-    return `${line(columns.map((c) => c.cells[i]))} ${medal}${playerLabel(r)}`;
+    const marker = order === 'n' && rank <= 3 ? MEDALS[rank - 1] : `**${rank}.**`;
+    const stats = [`**${STATS[lead](r)}**`, ...rest.map((k) => STATS[k](r))].join(' · ');
+    return `${marker} ${playerLabel(r)} — ${stats}`;
   });
-  return [header, ...body];
 }
 
 /** Joins as many items as fit in `budget` characters, ending with "…and N more" when some are left out. */
@@ -182,7 +170,6 @@ export function leaderboardEmbed(board, state) {
         `${board.days} puzzle${board.days === 1 ? '' : 's'} so far`,
         `sorted by ${SORTS[state.sort].label.toLowerCase()}${order}`,
         'X counts as 7',
-        LEGEND,
       ].join(' · '),
     },
   };
@@ -192,7 +179,7 @@ export function leaderboardEmbed(board, state) {
   const shown = listed.slice(start, start + PAGE_SIZE);
   let description =
     shown.length > 0
-      ? tableLines(shown, { firstRank: start + 1, sort: state.sort, order: state.order }).join('\n')
+      ? rankedLines(shown, { firstRank: start + 1, sort: state.sort, order: state.order }).join('\n')
       : 'Nobody has played enough games yet.';
 
   // The "not enough games" list goes on the last page only.
