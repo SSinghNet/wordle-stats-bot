@@ -3,7 +3,7 @@
 A Discord bot that tracks your group's Wordle scores and roasts (or compliments) everyone about them.
 
 - Reads the Wordle app's daily summary and saves every score to Supabase.
-- Roasts or compliments each player on their latest game at a random time in the next 16 hours.
+- Roasts or compliments each player on their latest game at a random time before midnight (at most 16 hours after the summary).
 - Four or five times a week, roasts or compliments a random player on their whole record.
 - `/leaderboard` ranks the group this week, month, year, or all time.
 

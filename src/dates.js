@@ -27,6 +27,32 @@ export function addDays(isoDate, days) {
   return d.toISOString().slice(0, 10);
 }
 
+const offsetFormatters = new Map();
+
+/** Milliseconds the timezone is ahead of UTC at `instant` (negative west of UTC). */
+function tzOffset(instant, timeZone) {
+  let fmt = offsetFormatters.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+    });
+    offsetFormatters.set(timeZone, fmt);
+  }
+  const p = Object.fromEntries(fmt.formatToParts(instant).map(({ type, value }) => [type, Number(value)]));
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUtc - Math.floor(instant / 1000) * 1000;
+}
+
+/** The first local midnight in `timeZone` after `instant` (a Date), handling DST. */
+export function nextLocalMidnight(instant, timeZone) {
+  const [y, m, d] = addDays(localDate(instant, timeZone), 1).split('-').map(Number);
+  const wall = Date.UTC(y, m - 1, d);
+  let guess = wall - tzOffset(wall, timeZone);
+  guess = wall - tzOffset(guess, timeZone); // re-check the offset at the answer, for DST days
+  return new Date(guess);
+}
+
 /** Each Wordle summary covers yesterday's puzzle, in the group's timezone. */
 export function puzzleDateFor(postedAt, timeZone) {
   return addDays(localDate(postedAt, timeZone), -1);

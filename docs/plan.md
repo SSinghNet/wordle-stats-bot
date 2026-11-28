@@ -8,7 +8,7 @@ the in-repo summary; keep the two in sync when the design changes.
 
 An always-on discord.js bot on a free Render web service watches the channel for the Wordle
 app's daily summary. It saves everyone's scores to Supabase, then spreads one Groq-written
-post per player across the next 16 hours. A post roasts or compliments the player, depending
+post per player between the summary and midnight in `GROUP_TIMEZONE` (16 hours at most). A post roasts or compliments the player, depending
 on how they did. Four or five times a week it also posts about a random player's whole
 record. cron-job.org calls the bot's `/health` route every 10 minutes so Render never puts it
 to sleep.
@@ -49,7 +49,7 @@ Checked against the real channel (Nov 2026): 162 summaries, 610 scores, 87 of th
 names; all 87 matched a server member and none needed a placeholder.
 
 On the very first start `last_message_id` is missing, so the catch-up reads the channel from its
-first message. That's the backfill. Summaries older than 16 hours get no roasts.
+first message. That's the backfill. Summaries whose window has closed get no posts.
 
 ## Roasts and compliments
 
@@ -59,7 +59,7 @@ every post a roast.
 
 | Post | How many | When | Who | Based on |
 | --- | --- | --- | --- | --- |
-| Daily | One per player in the summary | A random time in the 16 hours after the summary arrives | That player | Their latest game |
+| Daily | One per player in the summary | A random time from the summary's post time until midnight in `GROUP_TIMEZONE`, or 16 hours if that comes first | That player | Their latest game |
 | General | 4–5 per week, random count | Random times across the week | One player picked uniformly at random from everyone, when it posts | Their whole record |
 
 - Times are spread with one random time per equal slot (`spreadTimes`), so posts never bunch up.

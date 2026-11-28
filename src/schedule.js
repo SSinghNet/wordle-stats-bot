@@ -1,3 +1,5 @@
+import { nextLocalMidnight } from './dates.js';
+
 const HOUR_MS = 3_600_000;
 
 export const DAILY_WINDOW_MS = 16 * HOUR_MS;
@@ -30,13 +32,19 @@ export function spreadTimes(count, start, span, random = Math.random, margin = 0
 // 0.6 × 1.4 days ≈ 20 hours between any two, including across the edge of a week.
 export const GENERAL_MARGIN = 0.3;
 
+/** When a summary's daily posts must be done: 16 hours after it, or local midnight if sooner. */
+export function dailyWindowEnd(summaryAt, timeZone) {
+  return Math.min(summaryAt.getTime() + DAILY_WINDOW_MS, nextLocalMidnight(summaryAt, timeZone).getTime());
+}
+
 /**
- * One random time per player in the 16 hours after the summary arrived.
+ * One random time per player between the summary's post time and the window end
+ * (16 hours later, or midnight in the group's timezone if that comes first).
  * If the bot was down for part of that window, the roasts spread over what's left.
  * Returns [] for a summary older than the window (backfill history gets no roasts).
  */
-export function planDailyRoasts(userIds, summaryAt, now, random = Math.random) {
-  const end = summaryAt.getTime() + DAILY_WINDOW_MS;
+export function planDailyRoasts(userIds, summaryAt, now, timeZone, random = Math.random) {
+  const end = dailyWindowEnd(summaryAt, timeZone);
   const start = Math.max(summaryAt.getTime(), now.getTime());
   if (userIds.length === 0 || start >= end) return [];
 

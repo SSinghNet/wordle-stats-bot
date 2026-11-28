@@ -98,6 +98,7 @@ export async function handleChannelMessage(
       results.map((r) => r.userId),
       message.createdAt,
       now,
+      config.timeZone,
     );
     const { inserted, scheduled } = await saveSummary(pool, {
       summary: { ...summary, results },
