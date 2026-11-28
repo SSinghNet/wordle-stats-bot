@@ -77,7 +77,11 @@ export async function resolveResults(summary, message, pool) {
  * Handles one message from the Wordle channel: saves a summary's results and
  * schedules its daily roasts. Safe to call twice for the same message.
  */
-export async function handleChannelMessage(message, { pool, config, now = new Date() }) {
+export async function handleChannelMessage(
+  message,
+  { pool, config, now = new Date() },
+  { advance = true } = {},
+) {
   const summary = parseSummary(
     {
       id: message.id,
@@ -106,7 +110,7 @@ export async function handleChannelMessage(message, { pool, config, now = new Da
     );
   }
 
-  await advanceLastMessageId(pool, message.id);
+  if (advance) await advanceLastMessageId(pool, message.id);
 }
 
 /**
@@ -123,10 +127,13 @@ export async function catchUp(channel, ctx) {
 
     const messages = [...batch.values()].sort(snowflakeOrder);
     for (const message of messages) {
-      await handleChannelMessage(message, ctx);
+      await handleChannelMessage(message, ctx, { advance: false });
     }
     seen += messages.length;
     after = messages.at(-1).id;
+    // One progress write per batch: a restart redoes at most 100 messages, all idempotent.
+    await advanceLastMessageId(ctx.pool, after);
+    if (seen % 5000 === 0) log.info(`Catch-up: ${seen} messages read so far`);
   }
 
   log.info(`Catch-up done: read ${seen} messages`);
