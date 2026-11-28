@@ -52,14 +52,31 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  if (!interaction.isChatInputCommand()) return;
-  const command = commands.get(interaction.commandName);
-  if (!command) return;
+  let run;
+  let label;
+  if (interaction.isChatInputCommand()) {
+    const command = commands.get(interaction.commandName);
+    if (!command) return;
+    run = () => command.execute(interaction, ctx);
+    label = `/${interaction.commandName}`;
+  } else if (interaction.isMessageComponent()) {
+    // Selects and buttons carry their whole state in the customId; see src/leaderboard.js.
+    const command = [...commands.values()].find((c) => c.ownsComponent?.(interaction.customId));
+    if (!command) return;
+    run = () => command.handleComponent(interaction, ctx);
+    label = `Component ${interaction.customId}`;
+  } else {
+    return;
+  }
   try {
-    await command.execute(interaction, ctx);
+    await run();
   } catch (err) {
-    log.error(`/${interaction.commandName} failed:`, err);
-    const reply = { content: 'Something went wrong. Try again in a minute.', flags: MessageFlags.Ephemeral };
+    log.error(`${label} failed:`, err);
+    const reply = {
+      content: 'Something went wrong. Try again in a minute.',
+      flags: MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] },
+    };
     if (interaction.replied || interaction.deferred) await interaction.followUp(reply).catch(() => {});
     else await interaction.reply(reply).catch(() => {});
   }

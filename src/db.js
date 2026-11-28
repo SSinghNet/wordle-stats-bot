@@ -276,7 +276,9 @@ export async function leaderboardRows(db, startDate) {
             round(avg(p.score)::numeric, 2)::float as avg_score,
             count(*)::int as played,
             (count(*) filter (where p.score = 7))::int as fails,
-            (count(*) filter (where p.score = b.best))::int as crowns
+            (count(*) filter (where p.score = b.best))::int as crowns,
+            min(p.score)::int as best,
+            (count(*) filter (where p.score <= 2))::int as aces
      from period p
      join best b using (puzzle_date)
      join players pl using (user_id)

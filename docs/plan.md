@@ -103,9 +103,11 @@ Every minute (`src/scheduler.js`):
   - Compliments: quirky, adorkable and sincere, in the style of Jess from New Girl.
   - 0: a dry, deadpan shrug.
   - Roasts: mean, unhinged and cursing, but only ever about the game.
-- `BASE_RULES`: speak straight to the player ("you"), all lowercase, no emojis, one or two
-  short sentences, no guesses or words (the bot can't see them), never the level number, and
-  nothing about appearance, identity or personal life.
+- `BASE_RULES`: speak straight to the player ("you"), all lowercase, one or two short
+  sentences, no guesses or words (the bot can't see them), never the level number. The post
+  doesn't have to be about Wordle, but never touches looks, identity, self-harm or slurs, and
+  never invents facts about someone's real life.
+- Emojis only on compliments: `sanitizeRoast` strips them from shrugs and roasts.
 
 The stats only set the level. The user prompt carries no numbers, only these facts if true:
 
@@ -114,17 +116,35 @@ The stats only set the level. The user prompt carries no numbers, only these fac
 - Both include the last 5 posted posts so jokes don't repeat.
 
 Model: `qwen/qwen3.8-27b` on Groq (picked over `openai/gpt-oss-20b` and `-120b` from side-by-side
-samples). `sanitizeRoast` strips every mention, `@`, emoji and `<think>` block, lowercases the
+samples). `sanitizeRoast` strips every mention, `@` and `<think>` block (and emojis unless it's a compliment), lowercases the
 text and caps it at 400 characters; the code adds the single ping itself.
 
 ## /leaderboard
 
-`period`: `week`, `month` (default), `year`, `all`. Calendar periods in `GROUP_TIMEZONE`; weeks
-start on Monday. Ranked by average (X = 7), then games played. Players with fewer than half
-of the period's puzzles go on a "Not enough games" line. One SQL query, no LLM call, so it
-answers well inside Discord's 3-second limit. The reply is a Wordle-green embed: medals for the
-top 3, each player linked as `<@id>` (mentions in embeds never ping, and `allowedMentions` is
-`parse: []`), placeholder players in bold, the puzzle count in the footer.
+Options: `period` (`week`, `month` default, `year`, `all`; calendar periods in `GROUP_TIMEZONE`,
+weeks start on Monday) and `sort` (below). One SQL query, no LLM call, so it answers well inside
+Discord's 3-second limit.
+
+The reply is a Wordle-green embed. Rows are a table: padded inline code (`#`, the sorted-by
+column, then avg, gp, x, top) followed by a medal for the top 3 and the player linked as `<@id>`
+(code spans can't hold links, so the name goes last). Mentions in embeds never ping, and every
+reply sets `allowedMentions: { parse: [] }`. Placeholder players are bold. The footer has the
+puzzle count, the sort and a column legend. X counts as 7.
+
+Sorts, each best first with tie-breaks: average (then games played), games played (then
+average), win rate (then games, average), crowns (then average), solved in 1 or 2 (then
+average), best score (then average), fewest X (then games, average). Full ties go by name.
+
+Below the embed: a period select, a sort select, and ◀ / page x of y / ▶ / ⇅ Reverse / Show
+everyone (or Regulars only). Ten players a page, ranks continue across pages, and a reversed view
+has no medals. "Regulars" means at least half of the period's puzzles (capped at 20 games); the rest are listed under
+"Not enough games" on the last page. "Show everyone" ranks them all.
+
+Nothing is stored. Each component's customId holds the view it leads to,
+`lb:<slot>:<period>:<sort>:<n|r>:<reg|all>:<page>`, so clicks survive restarts. Ids are
+validated, and an invalid one gets an ephemeral "out of date" reply. The person who ran the
+command updates the message in place. Anyone else gets an ephemeral copy at the view they picked,
+and they can then page through it themselves.
 
 ## Data model
 
