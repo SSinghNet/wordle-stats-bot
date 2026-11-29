@@ -47,7 +47,6 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 - **Every change goes through a PR.** `main` is protected (no direct or force pushes, CI
   `test` must pass). Branch, commit in Conventional Commits style, `gh pr create`, then
   squash-merge. Use GitHub issues for follow-ups and known gaps. See `CONTRIBUTING.md`.
-
 - **Keep logic pure and tested.** Parsing, dates, scheduling, stats and formatting live in
   pure modules with tests in `test/`. Discord, Groq and SQL calls stay at the edges.
 - **Every write must be safe to repeat.** Catch-up re-reads messages and two instances can
@@ -72,7 +71,6 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 - **Pin dependencies exactly** and commit `package-lock.json`. Prefer releases at least two
   weeks old.
 - **Keep docs in step.** A behavior change updates `docs/plan.md` (and the linked build plan).
-
 - **Every player in a summary is matched.** The Wordle app lists some players as plain
   display names instead of mentions. Never drop them, and never match them against anyone's
   current name (names get reused). Resolve them by user ID from dated "is playing"
