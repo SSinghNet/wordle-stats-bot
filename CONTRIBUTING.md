@@ -18,8 +18,10 @@ Render bot is up: both copies would answer every `/leaderboard`.
 
 1. **Open or pick an issue** for anything bigger than a typo, so the change has a reason on
    record. Use the Bug or Idea template.
-2. **Branch from `main`:** `git switch -c <type>/<short-name>`, e.g. `fix/groq-token-cap`.
-   Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`.
+2. **Branch from `main` in a worktree:**
+   `git worktree add ../wordle-bot-worktrees/<type>-<short-name> -b <type>/<short-name> main`,
+   e.g. `fix/groq-token-cap`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`,
+   `perf`. Keep the main checkout on `main`.
 3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/) style:
    `feat: compliment good games`. Say why in the body when it isn't obvious.
 4. **Open a PR:** `gh pr create --fill`, then fill in the template. Link the issue with
@@ -27,6 +29,9 @@ Render bot is up: both copies would answer every `/leaderboard`.
 5. **CI must pass.** The `test` check runs `npm test` on Node 24.
 6. **Squash-merge:** `gh pr merge --squash --delete-branch`. Render deploys `main`
    automatically after the merge.
+7. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
+   (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
+   `git worktree prune`, and `git pull --ff-only` on `main`.
 
 `main` is protected: no direct pushes, no force pushes, no deletion, and a PR needs a passing
 `test` check and resolved conversations before it can merge. This applies to admins too.

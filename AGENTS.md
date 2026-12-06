@@ -47,6 +47,11 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 - **Every change goes through a PR.** `main` is protected (no direct or force pushes, CI
   `test` must pass). Branch, commit in Conventional Commits style, `gh pr create`, then
   squash-merge. Use GitHub issues for follow-ups and known gaps. See `CONTRIBUTING.md`.
+- **Work in a git worktree.** Do every change, including fixes to an open PR, in its own
+  worktree (`git worktree add ../wordle-bot-worktrees/<branch> -b <branch> main`). The
+  main checkout stays on `main`. After the PR merges, clean up: `git worktree remove` its
+  worktree, delete the local branch (`git branch -D` after a squash merge, once `gh pr view`
+  shows MERGED), `git fetch --prune`, `git worktree prune`, and fast-forward `main`.
 - **Keep logic pure and tested.** Parsing, dates, scheduling, stats and formatting live in
   pure modules with tests in `test/`. Discord, Groq and SQL calls stay at the edges.
 - **Every write must be safe to repeat.** Catch-up re-reads messages and two instances can
