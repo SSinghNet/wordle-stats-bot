@@ -1,13 +1,24 @@
 import {
   advanceLastMessageId,
   getState,
+  lastResultMessageId,
+  mergePlaceholder,
   resetIngestIfOutdated,
   saveSighting,
   saveSummary,
   sightingsOf,
 } from './db.js';
 import { log } from './log.js';
-import { assignNames, exactMatches, FRESH_MS, namesOf, placeholderId } from './names.js';
+import {
+  assignNames,
+  exactMatches,
+  FRESH_MS,
+  namesOf,
+  placeholderForKey,
+  placeholderId,
+  placeholderOwner,
+  snowflakeTime,
+} from './names.js';
 import { messageText, nameKey, parsePlaying, parseSummary } from './parser.js';
 import { planDailyRoasts } from './schedule.js';
 
@@ -84,6 +95,17 @@ export async function resolveResults(summary, message, pool, now = new Date()) {
   return { results, names };
 }
 
+/** Merges the placeholder for a sighted name into the sighted user, if it's theirs. */
+async function mergeSightedPlaceholder(pool, sighting) {
+  const placeholder = placeholderForKey(sighting.nameKey);
+  const lastMessageId = await lastResultMessageId(pool, placeholder);
+  if (!lastMessageId) return;
+  const userId = placeholderOwner(sighting, snowflakeTime(lastMessageId));
+  if (userId && (await mergePlaceholder(pool, placeholder, userId))) {
+    log.info(`Merged placeholder ${placeholder} into ${userId}`);
+  }
+}
+
 /**
  * Handles one message from the Wordle channel: records a one-player "is playing" sighting,
  * or saves a summary's results and schedules its daily roasts. Safe to call twice for the same message.
@@ -102,7 +124,10 @@ export async function handleChannelMessage(
   };
 
   const sighting = parsePlaying(parsed, { wordleBotId: config.wordleBotId });
-  if (sighting) await saveSighting(pool, sighting);
+  if (sighting) {
+    await saveSighting(pool, sighting);
+    await mergeSightedPlaceholder(pool, sighting);
+  }
 
   const summary = parseSummary(parsed, { wordleBotId: config.wordleBotId, timeZone: config.timeZone });
   if (summary) {

@@ -67,6 +67,49 @@ export async function saveSighting(db, { messageId, nameKey, userId, seenAt }) {
 }
 
 /** Every sighting of these name keys up to `at`, as {nameKey, userId, seenAt}. */
+/** The message ID of a player's latest result, or null if they have none. */
+export async function lastResultMessageId(db, userId) {
+  const { rows } = await db.query(
+    `select message_id from results where user_id = $1
+     order by length(message_id) desc, message_id desc limit 1`,
+    [userId],
+  );
+  return rows[0]?.message_id ?? null;
+}
+
+/**
+ * Moves a placeholder player's results and roasts to a real user and deletes the
+ * placeholder, in one transaction. Does nothing (returns false) if the placeholder is gone,
+ * or if both have a result or daily roast for the same day: then they are two people.
+ */
+export async function mergePlaceholder(pool, placeholder, userId) {
+  return inTransaction(pool, async (client) => {
+    await client.query("select pg_advisory_xact_lock(hashtext('wordle-bot:merge:' || $1))", [placeholder]);
+    const { rows } = await client.query(
+      `select
+         exists (select 1 from players where user_id = $1) as found,
+         exists (select 1 from results a join results b using (puzzle_date)
+                 where a.user_id = $1 and b.user_id = $2)
+         or exists (select 1 from roasts a join roasts b using (puzzle_date)
+                    where a.kind = 'daily' and b.kind = 'daily'
+                      and a.user_id = $1 and b.user_id = $2) as clash`,
+      [placeholder, userId],
+    );
+    if (!rows[0].found || rows[0].clash) return false;
+
+    await client.query(
+      `insert into players (user_id, name, first_seen)
+       select $2, name, first_seen from players where user_id = $1
+       on conflict (user_id) do update set first_seen = least(players.first_seen, excluded.first_seen)`,
+      [placeholder, userId],
+    );
+    await client.query('update results set user_id = $2 where user_id = $1', [placeholder, userId]);
+    await client.query('update roasts set user_id = $2 where user_id = $1', [placeholder, userId]);
+    await client.query('delete from players where user_id = $1', [placeholder]);
+    return true;
+  });
+}
+
 export async function sightingsOf(db, keys, at) {
   if (keys.length === 0) return [];
   const { rows } = await db.query(

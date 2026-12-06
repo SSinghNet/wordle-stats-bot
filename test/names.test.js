@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assignNames, exactMatches, isDiscordId, namesOf, placeholderId } from '../src/names.js';
+import {
+  assignNames,
+  exactMatches,
+  isDiscordId,
+  namesOf,
+  placeholderForKey,
+  placeholderId,
+  placeholderOwner,
+  snowflakeTime,
+} from '../src/names.js';
 import { roastMessage } from '../src/roast.js';
 
 test('namesOf collects username, global name and server nickname', () => {
@@ -77,4 +86,23 @@ test('assignNames skips mentioned users and falls back to older sightings', () =
   assert.deepEqual(assignNames(sightings, ['kit'], day('11-02'), new Set([B])), new Map([['kit', A]]));
   // Nothing in the last week: the latest earlier sighting wins.
   assert.deepEqual(assignNames(sightings, ['kit'], day('12-20')), new Map([['kit', B]]));
+});
+
+test('snowflakeTime reads the creation time from a Discord ID', () => {
+  assert.equal(snowflakeTime('175928847299117063').toISOString(), '2016-04-30T11:18:25.796Z');
+});
+
+test('placeholderOwner takes the first sighting within a week after the last result', () => {
+  const last = new Date('2026-01-10T12:00:00Z');
+  const seen = (iso, userId = '123456789012345678') => ({ userId, seenAt: new Date(iso) });
+  assert.equal(placeholderOwner(seen('2026-01-11T09:00:00Z'), last), '123456789012345678');
+  assert.equal(placeholderOwner(seen('2026-01-17T12:00:00Z'), last), '123456789012345678');
+  assert.equal(placeholderOwner(seen('2026-01-17T12:00:01Z'), last), null, 'too late');
+  assert.equal(placeholderOwner(seen('2026-01-10T11:00:00Z'), last), null, 'before the result');
+  assert.equal(placeholderOwner(seen('2026-01-10T12:00:00Z'), last), null, 'same instant');
+  assert.equal(placeholderOwner(seen('2026-01-11T09:00:00Z', 'name:kit'), last), null);
+});
+
+test('placeholderForKey matches placeholderId for the same name', () => {
+  assert.equal(placeholderForKey('kit !!'), placeholderId('Kit \\!\\!'));
 });
