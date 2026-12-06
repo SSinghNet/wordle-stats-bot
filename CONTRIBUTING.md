@@ -53,15 +53,16 @@ production Discord server while the Render bot is up either: both copies would a
    Render deploys as soon as CI passes on `main`, so the schema has to lead the code:
    - **Additive** (new table, nullable column): ship the migration in its own PR, push it,
      then merge the code that uses it, and only once the push is done. A new `not null`
-     column needs a default, or must start nullable and be tightened in a later migration,
-     because the running code doesn't write it.
+     column needs a default, because the running code doesn't write it. Or start it
+     nullable, ship the code that writes it, backfill once the old instance is gone, and
+     add `not null` in a later migration.
    - **Removal:** ship code that no longer uses the column or table, then drop it in a later
      migration. If the column is `not null` without a default, first push a migration that
      drops the constraint (or adds a default), or the new code's inserts fail.
    - **Rename:** add the new column in its own migration, then ship code that writes both
      columns. Old and new instances overlap during a deploy, and the old one writes only the
-     old column, so run the backfill after the old instance is gone. Then switch reads to the
-     new column, and drop the old one in a later migration.
+     old column, so run the backfill after the old instance is gone. Then ship code that
+     reads and writes only the new column, and remove the old column as in **Removal**.
 8. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
    (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
    `git worktree prune`, and `git pull --ff-only` on `main`.
