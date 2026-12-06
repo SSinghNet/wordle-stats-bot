@@ -9,10 +9,16 @@ change goes through a pull request.
 2. `npm ci`
 3. `cp .env.example .env` and fill it in. `docs/setup.md` says where each value comes from.
    Use a test server and test channels if you can. The live bot posts and pings real people.
+   Take `DATABASE_URL` from your own Supabase project or a branch database, never from the
+   linked production project.
 4. `npm test` runs every unit test. It needs no network, Discord or database.
 
-`npm start` runs the bot locally. Don't run it against the production server while the
-Render bot is up: both copies would answer every `/leaderboard`.
+`npm start` runs the bot locally. Never point a local run at the production database. A
+local bot there ingests results and claims due roasts with `skip locked`, and a claimed roast
+is used up. With a test `POST_CHANNEL_ID`, the real players never see it. With a copied
+production `.env`, it goes to the real channel unreviewed. Don't run it against the
+production Discord server while the Render bot is up either: both copies would answer every
+`/leaderboard`.
 
 ## Workflow
 
@@ -21,15 +27,40 @@ Render bot is up: both copies would answer every `/leaderboard`.
 2. **Branch from `main` in a worktree:**
    `git worktree add ../wordle-bot-worktrees/<type>-<short-name> -b <type>/<short-name> main`,
    e.g. `fix/groq-token-cap`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`,
-   `perf`. Keep the main checkout on `main`.
+   `perf`. Keep the main checkout on `main`. A new worktree has no `node_modules` or `.env`:
+   run `npm ci` in it, and copy in your test `.env` (never the production one) before
+   `npm start`.
 3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/) style:
    `feat: compliment good games`. Say why in the body when it isn't obvious.
-4. **Open a PR:** `gh pr create --fill`, then fill in the template. Link the issue with
-   `Closes #12`.
+4. **Open a PR** with the template filled in, checklist included: copy
+   `.github/pull_request_template.md` outside the repo (so it can't get committed), fill it
+   in, and run `gh pr create --title "<title>" --body-file <file>`. Plain `gh pr create` in a terminal
+   also prefills the template, but only if you choose to edit the body; skipping posts it
+   unfilled. Don't use `--fill`: it writes the body from the commits and skips the template.
+   Link the issue with `Closes #12`.
 5. **CI must pass.** The `test` check runs `npm test` on Node 24.
 6. **Squash-merge:** `gh pr merge --squash --delete-branch`. Render deploys `main`
    automatically after the merge.
-7. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
+7. **Apply migrations to production from `main`.** If the PR adds a migration, push it to
+   production only after it merges: in the main checkout, after `git pull --ff-only`, run
+   `supabase db push`. Never push to production from a feature branch: that changes the
+   schema before review, and if the PR then changes or closes, production holds a migration
+   that `main` doesn't. Only the main checkout is linked to production (the link lives in
+   the ignored `supabase/.temp/`), so leave that link alone. To try a branch's migration on
+   your test database, run `supabase db push --db-url "<test DATABASE_URL>"` from the
+   worktree.
+
+   Render deploys as soon as CI passes on `main`, so the schema has to lead the code:
+   - **Additive** (new table, nullable column): ship the migration in its own PR, push it,
+     then merge the code that uses it.
+   - **Removal:** ship code that no longer uses the column or table, then drop it in a later
+     migration. If the column is `not null` without a default, first push a migration that
+     drops the constraint (or adds a default), or the new code's inserts fail.
+   - **Rename:** add the new column in its own migration, then ship code that writes both
+     columns and backfill. Old and new instances overlap during a deploy, so switch reads to
+     the new column only once the backfill is done and the old instance is gone. Drop the
+     old column in a later migration.
+8. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
    (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
    `git worktree prune`, and `git pull --ff-only` on `main`.
 
@@ -49,11 +80,15 @@ The full list is in [`AGENTS.md`](AGENTS.md). The short version:
 - **Pings are opt-in.** Every message sets `allowedMentions`. A post pings only its player;
   `/leaderboard` pings nobody.
 - **Schema changes are new migrations** (`supabase migration new <name>`), with RLS on every
-  table. Run `supabase db advisors --linked` after `supabase db push`.
+  table. Push to production and run `supabase db advisors --linked` only in the main
+  checkout after the merge (workflow step 7).
 - **Secrets stay out of Git.** New env vars go in `.env.example`, `src/config.js`,
   `render.yaml` and `docs/setup.md`.
 - **Dependencies are pinned exactly**, with `package-lock.json` committed. Prefer releases at
   least two weeks old.
+- **Every player in a summary is matched.** Plain display names are never dropped and never
+  matched against anyone's current name. They resolve by user ID from dated "is playing"
+  sightings (`name_sightings`), with a `name:` placeholder as the fallback.
 - **The repo is public.** Test fixtures use made-up names and IDs, never real players.
 - **Docs stay in step.** A behavior change updates `docs/plan.md`.
 

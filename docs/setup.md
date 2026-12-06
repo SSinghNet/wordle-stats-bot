@@ -20,8 +20,12 @@ From zero to a running bot. Every service here has a free tier that covers it.
 
 ## 2. Supabase
 
-The project `wordle-stats-bot` is linked in `supabase/` and the schema is already pushed.
-For a fresh project:
+The production project `wordle-stats-bot` is linked in the main checkout's `supabase/` and
+the schema is already pushed. Its `DATABASE_URL` belongs only in Render. For local runs, make
+a separate project (or a branch database), load the schema with
+`supabase db push --db-url "<its URL>"` without relinking (percent-encode special
+characters in the password), and put its URL in your `.env`.
+For a fresh production project:
 
 ```bash
 supabase link --project-ref <ref>
@@ -29,7 +33,8 @@ supabase db push
 supabase db advisors --linked
 ```
 
-Then **Connect → Session pooler** (port 5432) → `DATABASE_URL`. Don't add `?sslmode=...`;
+Then **Connect → Session pooler** (port 5432) → `DATABASE_URL`, for Render only (step 5).
+Your local `.env` gets the test project's pooler URL the same way. Don't add `?sslmode=...`;
 the code sets TLS. Optionally download the CA certificate from **Database Settings** and put
 its PEM text in `DATABASE_CA_CERT` so the server certificate is verified.
 
@@ -41,14 +46,16 @@ defaults to `qwen/qwen3.8-27b`; check it's still on Groq's models page.
 ## 4. Run locally
 
 ```bash
-cp .env.example .env   # fill in every value
+cp .env.example .env   # fill in every value, with the test database and a test channel
 npm ci
 npm test
 npm run register       # once: adds /leaderboard to your server
 npm start
 ```
 
-`GROUP_TIMEZONE` is your group's IANA timezone, such as `America/New_York`.
+`DATABASE_URL` must be the test project's, never production's: a local bot on the
+production database claims and uses up real roasts. `GROUP_TIMEZONE` is your group's IANA
+timezone, such as `America/New_York`.
 
 ## 5. Render
 
@@ -70,6 +77,9 @@ connection to Discord doesn't count.
 ## 7. Launch checklist
 
 - [ ] `npm test` passes
+
+Check the rest on the Render deploy, which is the only bot on the production database.
+
 - [ ] First start backfilled; per-player counts match a few days checked by hand
 - [ ] Restarting inserts nothing twice and schedules nothing twice
 - [ ] cron-job.org shows a 200 every 10 minutes
