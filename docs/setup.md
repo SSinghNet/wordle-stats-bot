@@ -25,6 +25,7 @@ the schema is already pushed. Its `DATABASE_URL` belongs only in Render. For loc
 a separate project (or a branch database), load the schema with
 `supabase db push --db-url "<its URL>"` without relinking (percent-encode special
 characters in the password), and put its URL in your `.env`.
+
 To set up production from scratch, link it in the main checkout only, never in a worktree
 or to a test project. Relink only when production itself moves to a new project. Push from
 an up-to-date `main` (`git pull --ff-only` first):

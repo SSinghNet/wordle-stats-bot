@@ -77,10 +77,10 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
   checkout. Test a branch's migration with `supabase db push --db-url "<test URL>"` from the
   worktree. Render deploys as soon as CI passes on `main`, so the schema leads the code: an
   additive migration ships in its own PR and is pushed before the code that uses it merges
-  (a new `not null` column needs a default or starts nullable). Removals go: relax `not null`,
-  then code, then drop once that deploy is live. Renames take six PRs. Each step waits for
-  the previous one to be live, because old and new instances overlap during a deploy; see
-  `CONTRIBUTING.md`, step 7.
+  (a new `not null` column needs a default or starts nullable). Removals go: relax `not null`
+  if it has no default, then code, then drop once that deploy is live (never `cascade`).
+  Avoid renames; plan any in the issue first. Each step waits for the previous one to be
+  live, because old and new instances overlap during a deploy; see `CONTRIBUTING.md`, step 7.
 - **Secrets stay out of Git.** `.env` is ignored. New env vars go in `.env.example`,
   `src/config.js`, `render.yaml` (as `sync: false` for secrets) and `docs/setup.md`.
 - **Pin dependencies exactly** and commit `package-lock.json`. Prefer releases at least two
