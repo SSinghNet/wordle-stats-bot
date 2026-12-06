@@ -11,8 +11,12 @@ change goes through a pull request.
    Use a test server and test channels if you can. The live bot posts and pings real people.
 4. `npm test` runs every unit test. It needs no network, Discord or database.
 
-`npm start` runs the bot locally. Don't run it against the production server while the
-Render bot is up: both copies would answer every `/leaderboard`.
+`npm start` runs the bot locally. Never point a local run at the production database: use a
+separate Supabase project or a branch database for `DATABASE_URL`. A local bot on the
+production database ingests results and claims due roasts with `skip locked`, then posts them
+to its own channel, so the real players never see them. Don't run it against the production
+Discord server while the Render bot is up either: both copies would answer every
+`/leaderboard`.
 
 ## Workflow
 
@@ -21,15 +25,25 @@ Render bot is up: both copies would answer every `/leaderboard`.
 2. **Branch from `main` in a worktree:**
    `git worktree add ../wordle-bot-worktrees/<type>-<short-name> -b <type>/<short-name> main`,
    e.g. `fix/groq-token-cap`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`,
-   `perf`. Keep the main checkout on `main`.
+   `perf`. Keep the main checkout on `main`. A new worktree has no `node_modules`, so run
+   `npm ci` in it before `npm test`.
 3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/) style:
    `feat: compliment good games`. Say why in the body when it isn't obvious.
-4. **Open a PR:** `gh pr create --fill`, then fill in the template. Link the issue with
-   `Closes #12`.
+4. **Open a PR:** `gh pr create --template .github/pull_request_template.md`, then fill in
+   the template and its checklist. Don't use `--fill`: it writes the body from the commits
+   and skips the template. Link the issue with `Closes #12`.
 5. **CI must pass.** The `test` check runs `npm test` on Node 24.
 6. **Squash-merge:** `gh pr merge --squash --delete-branch`. Render deploys `main`
    automatically after the merge.
-7. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
+7. **Apply migrations from `main`.** If the PR adds a migration, run `supabase db push`
+   only after it merges, from an up-to-date `main`, never from a feature branch. A push from
+   a branch changes the production schema before review, and if the PR then changes or
+   closes, production holds a migration that `main` doesn't. Render deploys as soon as CI
+   passes on `main`, so the schema has to lead the code: ship an additive migration (new
+   tables, nullable columns) in its own PR, push it, then merge the code that uses it. To
+   remove or rename something the running code uses, do it the other way round: ship code
+   that no longer depends on it, then drop it in a later migration.
+8. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
    (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
    `git worktree prune`, and `git pull --ff-only` on `main`.
 
@@ -54,6 +68,9 @@ The full list is in [`AGENTS.md`](AGENTS.md). The short version:
   `render.yaml` and `docs/setup.md`.
 - **Dependencies are pinned exactly**, with `package-lock.json` committed. Prefer releases at
   least two weeks old.
+- **Every player in a summary is matched.** Plain display names are never dropped and never
+  matched against anyone's current name. They resolve by user ID from dated "is playing"
+  sightings (`name_sightings`), with a `name:` placeholder as the fallback.
 - **The repo is public.** Test fixtures use made-up names and IDs, never real players.
 - **Docs stay in step.** A behavior change updates `docs/plan.md`.
 

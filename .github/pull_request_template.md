@@ -14,5 +14,7 @@
 - [ ] Every message sets `allowedMentions`; posts ping only their own player
 - [ ] Schema changes are a new file in `supabase/migrations/`, with RLS on
 - [ ] New env vars are in `.env.example`, `src/config.js`, `render.yaml` and `docs/setup.md`
+- [ ] Every player in a summary is still matched; plain names fall back to a `name:` placeholder, never dropped
+- [ ] Migrations get pushed from `main` after the merge, not from this branch
 - [ ] `docs/plan.md` matches the new behavior
 - [ ] No real player names or IDs in tests or fixtures
