@@ -14,7 +14,9 @@ change goes through a pull request.
 `npm start` runs the bot locally. Never point a local run at the production database: use a
 separate Supabase project or a branch database for `DATABASE_URL`. A local bot on the
 production database ingests results and claims due roasts with `skip locked`, then posts them
-to its own channel, so the real players never see them. Don't run it against the production
+to whatever `POST_CHANNEL_ID` its `.env` names. That is a test channel, where the real players
+never see them, or, with a copied production `.env`, the real channel, which then gets posts
+nobody reviewed. Don't run it against the production
 Discord server while the Render bot is up either: both copies would answer every
 `/leaderboard`.
 
@@ -29,9 +31,11 @@ Discord server while the Render bot is up either: both copies would answer every
    `npm ci` in it before `npm test`.
 3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/) style:
    `feat: compliment good games`. Say why in the body when it isn't obvious.
-4. **Open a PR:** `gh pr create --template .github/pull_request_template.md`, then fill in
-   the template and its checklist. Don't use `--fill`: it writes the body from the commits
-   and skips the template. Link the issue with `Closes #12`.
+4. **Open a PR** with the template filled in, checklist included. In a terminal, plain
+   `gh pr create` opens the template in your editor. Without one (scripts, agents), copy
+   `.github/pull_request_template.md`, fill it in, and pass it with
+   `gh pr create --title "<title>" --body-file <file>`. Don't use `--fill`: it writes the
+   body from the commits and skips the template. Link the issue with `Closes #12`.
 5. **CI must pass.** The `test` check runs `npm test` on Node 24.
 6. **Squash-merge:** `gh pr merge --squash --delete-branch`. Render deploys `main`
    automatically after the merge.

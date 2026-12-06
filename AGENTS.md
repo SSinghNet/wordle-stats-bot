@@ -70,6 +70,9 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
   group's real games; refit them from real data if the scoring changes.
 - **Schema changes go in a new migration** in `supabase/migrations/` (`supabase migration new
   <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Run
+  `supabase db push` only from an up-to-date `main` after the PR merges, never from a feature
+  branch. Render deploys as soon as CI passes on `main`, so an additive migration ships in its
+  own PR and gets pushed before the code that uses it merges; removals go code first. Run
   `supabase db advisors --linked` after pushing.
 - **Secrets stay out of Git.** `.env` is ignored. New env vars go in `.env.example`,
   `src/config.js`, `render.yaml` (as `sync: false` for secrets) and `docs/setup.md`.
