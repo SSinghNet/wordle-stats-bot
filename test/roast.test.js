@@ -64,10 +64,9 @@ test('sanitizeRoast keeps emojis only when allowed', () => {
   assert.equal(sanitizeRoast('you ate 🎉'), 'you ate');
 });
 
-test('every prompt rules out illness and their name', () => {
+test('no prompt uses their name', () => {
   for (const level of [-5, 0, 5]) {
     const [system, user] = dailyRoastMessages({ scoreValue: 4, rank: 2, groupSize: 3 }, [], level);
-    assert.match(system.content, /illness or disease/);
     assert.match(system.content, /don't use their name/);
     assert.match(user.content, /^\w+( \w+)? them /);
   }

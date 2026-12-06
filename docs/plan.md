@@ -127,7 +127,7 @@ Every minute (`src/scheduler.js`):
   lowercase, one or two short sentences, no guesses, letters or opponents (the bot can't see
   them), never the level number. No narrating its own reaction, at most one comparison, and a
   list of worn-out phrases to avoid. The post doesn't have to be about Wordle, but never
-  touches looks, identity, illness, self-harm or slurs, and never invents facts about someone's
+  touches looks, identity, self-harm or slurs, and never invents facts about someone's
   real life.
 - Each persona carries two or three example lines for the feel, which the model is told not
   to copy. Short examples steer the model better than lists of banned phrases.

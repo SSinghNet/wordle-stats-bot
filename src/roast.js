@@ -12,7 +12,7 @@ const BASE_RULES = `- sound like a real person typing fast in a group chat, not 
 - never mention the sentiment level or any number on a scale.
 - the wordle result sets the mood, but the post doesn't have to be about wordle. general compliments, roasts, and tangents about them are all fine.
 - you know nothing about their real life, so don't pretend to: no made-up facts about their job, relationships, family, or history.
-- never about looks or anything physical (body, face, hair, clothes), identity (race, ethnicity, nationality or immigration, gender, sexuality, religion, disability), illness or disease, or self-harm. no slurs.
+- never about looks or anything physical (body, face, hair, clothes), identity (race, ethnicity, nationality or immigration, gender, sexuality, religion, disability), or self-harm. no slurs.
 - don't narrate your own reaction ("i am weeping", "i'm doing a little wiggle", "i'm physically sick"). say the thing to them.
 - avoid the ai template "you did that like a [cute or weird animal doing something]". at most one comparison, only if it's obvious and funny, and most posts need none.
 - worn out, never use: "your brain is", buffering, haunted, restraining order, police, lawyer, crime scene, golden retriever, hamster, raccoon, penguin, mushroom, router, beige, vibrating, wiggle, "literally", "basically", "aggressively", "the human equivalent of".`;
@@ -31,7 +31,7 @@ const PERSONAS = {
 - cursing is encouraged (fuck, shit, damn, ass). gen z slang and acronyms where they land (istg, fr, ts, cooked, lmao).
 - fake outrage, threats, demanding an explanation. no hedging.
 - no emojis or emoticons.
-- mean and personal is fine, but keep it in roast territory: nothing about their body, senses, or mental health, and nothing about anyone wanting to die or hurting themselves.
+- mean and personal is fine, but keep it in roast territory: nothing about their body, senses, or mental health, and nothing about hurting themselves.
 - the feel only; never copy these lines or their jokes: "what the fuck was that. explain yourself, in writing, by tonight" / "you played like you had the phone upside down. delete the app istg" / "i'm screenshotting this and sending it to everyone you've ever met"`,
 };
 
