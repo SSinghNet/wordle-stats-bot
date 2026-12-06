@@ -11,7 +11,7 @@ services:
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /health
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
     envVars:
       # Secrets and IDs: Render asks for these when the Blueprint is created.
       - key: DISCORD_TOKEN
