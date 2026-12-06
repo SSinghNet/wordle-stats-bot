@@ -32,7 +32,8 @@ supabase db push
 supabase db advisors --linked
 ```
 
-Then **Connect → Session pooler** (port 5432) → `DATABASE_URL`. Don't add `?sslmode=...`;
+Then **Connect → Session pooler** (port 5432) → `DATABASE_URL`, for Render only (step 5).
+Your local `.env` gets the test project's pooler URL the same way. Don't add `?sslmode=...`;
 the code sets TLS. Optionally download the CA certificate from **Database Settings** and put
 its PEM text in `DATABASE_CA_CERT` so the server certificate is verified.
 
@@ -44,14 +45,16 @@ defaults to `qwen/qwen3.8-27b`; check it's still on Groq's models page.
 ## 4. Run locally
 
 ```bash
-cp .env.example .env   # fill in every value
+cp .env.example .env   # fill in every value, with the test database and a test channel
 npm ci
 npm test
 npm run register       # once: adds /leaderboard to your server
 npm start
 ```
 
-`GROUP_TIMEZONE` is your group's IANA timezone, such as `America/New_York`.
+`DATABASE_URL` must be the test project's, never production's: a local bot on the
+production database claims and uses up real roasts. `GROUP_TIMEZONE` is your group's IANA
+timezone, such as `America/New_York`.
 
 ## 5. Render
 
@@ -71,6 +74,8 @@ Render sleeps a free service after 15 minutes without inbound traffic, and the b
 connection to Discord doesn't count.
 
 ## 7. Launch checklist
+
+Check these on the Render deploy, which is the only bot on the production database.
 
 - [ ] `npm test` passes
 - [ ] First start backfilled; per-player counts match a few days checked by hand

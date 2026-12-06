@@ -33,8 +33,8 @@ production Discord server while the Render bot is up either: both copies would a
 3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/) style:
    `feat: compliment good games`. Say why in the body when it isn't obvious.
 4. **Open a PR** with the template filled in, checklist included: copy
-   `.github/pull_request_template.md`, fill it in, and run
-   `gh pr create --title "<title>" --body-file <file>`. Plain `gh pr create` in a terminal
+   `.github/pull_request_template.md` outside the repo (so it can't get committed), fill it
+   in, and run `gh pr create --title "<title>" --body-file <file>`. Plain `gh pr create` in a terminal
    also prefills the template, but only if you choose to edit the body; skipping posts it
    unfilled. Don't use `--fill`: it writes the body from the commits and skips the template.
    Link the issue with `Closes #12`.
@@ -55,8 +55,10 @@ production Discord server while the Render bot is up either: both copies would a
      then merge the code that uses it.
    - **Removal:** ship code that no longer uses the column or table, then drop it in a later
      migration.
-   - **Rename:** add the new column in its own migration, ship code that uses it (backfilling
-     as needed), then drop the old one in a later migration.
+   - **Rename:** add the new column in its own migration, then ship code that writes both
+     columns and backfill. Old and new instances overlap during a deploy, so switch reads to
+     the new column only once the backfill is done and the old instance is gone. Drop the
+     old column in a later migration.
 8. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
    (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
    `git worktree prune`, and `git pull --ff-only` on `main`.
@@ -77,7 +79,8 @@ The full list is in [`AGENTS.md`](AGENTS.md). The short version:
 - **Pings are opt-in.** Every message sets `allowedMentions`. A post pings only its player;
   `/leaderboard` pings nobody.
 - **Schema changes are new migrations** (`supabase migration new <name>`), with RLS on every
-  table. Run `supabase db advisors --linked` after `supabase db push`.
+  table. Push to production and run `supabase db advisors --linked` only in the main
+  checkout after the merge (workflow step 7).
 - **Secrets stay out of Git.** New env vars go in `.env.example`, `src/config.js`,
   `render.yaml` and `docs/setup.md`.
 - **Dependencies are pinned exactly**, with `package-lock.json` committed. Prefer releases at
