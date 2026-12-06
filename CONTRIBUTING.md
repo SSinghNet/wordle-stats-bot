@@ -27,28 +27,36 @@ production Discord server while the Render bot is up either: both copies would a
 2. **Branch from `main` in a worktree:**
    `git worktree add ../wordle-bot-worktrees/<type>-<short-name> -b <type>/<short-name> main`,
    e.g. `fix/groq-token-cap`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`,
-   `perf`. Keep the main checkout on `main`. A new worktree has no `node_modules`, so run
-   `npm ci` in it before `npm test`.
+   `perf`. Keep the main checkout on `main`. A new worktree has no `node_modules` or `.env`:
+   run `npm ci` in it, and copy in your test `.env` (never the production one) before
+   `npm start`.
 3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/) style:
    `feat: compliment good games`. Say why in the body when it isn't obvious.
 4. **Open a PR** with the template filled in, checklist included: copy
    `.github/pull_request_template.md`, fill it in, and run
    `gh pr create --title "<title>" --body-file <file>`. Plain `gh pr create` in a terminal
    also prefills the template, but only if you choose to edit the body; skipping posts it
-   unfilled. Don't use `--fill`: it writes the
-   body from the commits and skips the template. Link the issue with `Closes #12`.
+   unfilled. Don't use `--fill`: it writes the body from the commits and skips the template.
+   Link the issue with `Closes #12`.
 5. **CI must pass.** The `test` check runs `npm test` on Node 24.
 6. **Squash-merge:** `gh pr merge --squash --delete-branch`. Render deploys `main`
    automatically after the merge.
-7. **Apply migrations from `main`.** If the PR adds a migration, run `supabase db push`
-   only after it merges, in the main checkout after `git pull --ff-only`, never from a
-   feature branch. Worktrees aren't linked: the link lives in the ignored `supabase/.temp/`. A push from
-   a branch changes the production schema before review, and if the PR then changes or
-   closes, production holds a migration that `main` doesn't. Render deploys as soon as CI
-   passes on `main`, so the schema has to lead the code: ship an additive migration (new
-   tables, nullable columns) in its own PR, push it, then merge the code that uses it. To
-   remove or rename something the running code uses, do it the other way round: ship code
-   that no longer depends on it, then drop it in a later migration.
+7. **Apply migrations to production from `main`.** If the PR adds a migration, push it to
+   production only after it merges: in the main checkout, after `git pull --ff-only`, run
+   `supabase db push`. Never push to production from a feature branch: that changes the
+   schema before review, and if the PR then changes or closes, production holds a migration
+   that `main` doesn't. Only the main checkout is linked to production (the link lives in
+   the ignored `supabase/.temp/`), so leave that link alone. To try a branch's migration on
+   your test database, run `supabase db push --db-url "<test DATABASE_URL>"` from the
+   worktree.
+
+   Render deploys as soon as CI passes on `main`, so the schema has to lead the code:
+   - **Additive** (new table, nullable column): ship the migration in its own PR, push it,
+     then merge the code that uses it.
+   - **Removal:** ship code that no longer uses the column or table, then drop it in a later
+     migration.
+   - **Rename:** add the new column in its own migration, ship code that uses it (backfilling
+     as needed), then drop the old one in a later migration.
 8. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
    (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
    `git worktree prune`, and `git pull --ff-only` on `main`.

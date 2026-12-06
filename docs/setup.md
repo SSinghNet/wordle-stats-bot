@@ -21,8 +21,10 @@ From zero to a running bot. Every service here has a free tier that covers it.
 ## 2. Supabase
 
 The production project `wordle-stats-bot` is linked in the main checkout's `supabase/` and
-the schema is already pushed. Its `DATABASE_URL` belongs only in Render. For local runs, make a
-separate project (or a branch database) and use its URL instead. For a fresh project:
+the schema is already pushed. Its `DATABASE_URL` belongs only in Render. For local runs, make
+a separate project (or a branch database), load the schema with
+`supabase db push --db-url "<its URL>"` without relinking, and put its URL in your `.env`.
+For a fresh production project:
 
 ```bash
 supabase link --project-ref <ref>

@@ -71,11 +71,14 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
   life. The sentiment bands in `src/stats.js` (`DAILY_STEPS`, `CAREER_STEPS`) are fit to the
   group's real games; refit them from real data if the scoring changes.
 - **Schema changes go in a new migration** in `supabase/migrations/` (`supabase migration new
-  <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Run
-  `supabase db push` only in the main checkout, on an up-to-date `main` after the PR merges,
-  never from a feature branch or worktree. Render deploys as soon as CI passes on `main`, so an additive migration ships in its
-  own PR and gets pushed before the code that uses it merges; removals go code first. Run
-  `supabase db advisors --linked` after pushing.
+  <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Push
+  to production (`supabase db push`) only in the main checkout, on an up-to-date `main`
+  after the PR merges, and run `supabase db advisors --linked` after. Never relink that
+  checkout. Test a branch's migration with `supabase db push --db-url "<test URL>"` from the
+  worktree. Render deploys as soon as CI passes on `main`, so the schema leads the code: an
+  additive migration ships in its own PR and is pushed before the code that uses it merges,
+  removals go code first, and renames add the new column, move the code, then drop the old
+  one. Details: `CONTRIBUTING.md`, step 7.
 - **Secrets stay out of Git.** `.env` is ignored. New env vars go in `.env.example`,
   `src/config.js`, `render.yaml` (as `sync: false` for secrets) and `docs/setup.md`.
 - **Pin dependencies exactly** and commit `package-lock.json`. Prefer releases at least two
