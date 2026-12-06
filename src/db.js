@@ -255,6 +255,15 @@ export async function dayScores(db, puzzleDate) {
   return rows;
 }
 
+/** The Wordle summary a player's result for that day came from, if any. */
+export async function resultMessageId(db, userId, puzzleDate) {
+  const { rows } = await db.query(
+    'select message_id from results where user_id = $1 and puzzle_date = $2',
+    [userId, puzzleDate],
+  );
+  return rows[0]?.message_id ?? null;
+}
+
 /** Average score across every game anyone has played (X = 7), to two decimals. */
 export async function groupAverage(db) {
   const { rows } = await db.query('select round(avg(score)::numeric, 2)::float as avg from results');

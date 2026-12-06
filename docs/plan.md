@@ -83,6 +83,10 @@ every post a roast.
 
 - Times are spread with one random time per equal slot (`spreadTimes`), so posts never bunch up.
 - Every post pings only its player (`allowedMentions: { users: [id] }`).
+- A daily post replies to the summary its game came from, so the scores are one tap away. The
+  reply doesn't ping the summary's author (`repliedUser: false`), and still posts if the summary
+  was deleted. Discord replies only work within one channel, so this happens only when
+  `POST_CHANNEL_ID` equals `CHANNEL_ID`; otherwise daily posts are plain messages.
 - No quiet hours.
 - Unposted daily roasts stay queued when a new summary arrives.
 - If the bot was down for part of a daily window, that day's roasts spread over what's left.
