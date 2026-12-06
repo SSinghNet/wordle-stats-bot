@@ -51,6 +51,11 @@ was down.
    current names: people mentioned in the same message, then an exact match from Discord's
    member search. Anything else is kept under a `name:<name>` placeholder player whose
    roasts name them in bold without a ping.
+   When someone is first seen playing under that name (an "is playing" sighting) within 7
+   days after the placeholder's last result, the placeholder merges into them
+   (`mergePlaceholder` in `src/db.js`): its results and roasts move over and the placeholder
+   is deleted, in one transaction. If both have a result for the same day they are two
+   people, and nothing merges.
 7. `saveSummary` upserts players, inserts results with `on conflict do nothing`, and
    schedules the daily roasts, in one transaction.
 8. `last_message_id` in `state` moves forward, so the next start resumes from there. Catch-up
@@ -204,8 +209,8 @@ Data API sees nothing.
 
 ## Known limits
 
-- A placeholder player isn't merged into the real player if their name matches someone
-  later.
+- A placeholder merges only on a sighting within 7 days of its last result. A matching
+  current name or mention alone never merges it, because names get reused.
 - A plain name for someone who only ever joined other people's games (never pressed "Play
   now!" first) has no sightings. In a fresh summary it falls back to current names; in
   history it becomes a placeholder.

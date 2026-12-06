@@ -15,7 +15,10 @@ export function exactMatches(candidates, name) {
  * ID for a plain name nobody in the server matches (for example, someone who left).
  * Their scores are kept; their roasts can't ping.
  */
-export const placeholderId = (name) => `name:${nameKey(name)}`;
+export const placeholderId = (name) => placeholderForKey(nameKey(name));
+
+/** The placeholder ID for a name that is already a name key. */
+export const placeholderForKey = (key) => `name:${key}`;
 
 export const isDiscordId = (id) => /^\d{15,25}$/.test(id ?? '');
 
@@ -64,4 +67,21 @@ export function assignNames(sightings, keys, at, exclude = new Set()) {
     }
   }
   return out;
+}
+
+/** When a Discord snowflake ID was created. */
+export const snowflakeTime = (id) => new Date(Number((BigInt(id) >> 22n) + 1420070400000n));
+
+/**
+ * The user a placeholder player should merge into, or null. A placeholder exists because
+ * nobody was seen playing under its name before its summaries. The first person seen
+ * playing under that name within SIGHTING_WINDOW_MS after its last result is taken to be
+ * them, by the same dated-sighting rule as `assignNames`, never by current names.
+ * @param {{userId: string, seenAt: Date}} sighting a sighting of the placeholder's name
+ * @param {Date} lastResultAt when the placeholder's latest summary was posted
+ */
+export function placeholderOwner(sighting, lastResultAt) {
+  if (!isDiscordId(sighting.userId)) return null;
+  const gap = sighting.seenAt.getTime() - lastResultAt.getTime();
+  return gap > 0 && gap <= SIGHTING_WINDOW_MS ? sighting.userId : null;
 }
