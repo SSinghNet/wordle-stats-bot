@@ -3,6 +3,7 @@ import {
   careerStanding,
   crownCount,
   dayScores,
+  deferRoast,
   ensureGeneralPlan,
   getPlayerName,
   groupAverage,
@@ -13,7 +14,7 @@ import {
   recentRoastBodies,
   resultMessageId,
 } from './db.js';
-import { complete } from './groq.js';
+import { complete, rateLimitDelay } from './groq.js';
 import { log } from './log.js';
 import {
   dailyRoastMessages,
@@ -62,6 +63,7 @@ async function writeRoast(row, { pool, groq, config }) {
   return { userId: player.user_id, name: player.name, level, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
 }
 
+/** Posts one roast. Returns false if Groq rate-limited us, so the tick should stop. */
 async function postRoast(row, ctx) {
   try {
     const { userId, name, level, body, replyTo } = await writeRoast(row, ctx);
@@ -71,9 +73,17 @@ async function postRoast(row, ctx) {
     await markRoastPosted(ctx.pool, row.id, { userId, body, messageId: sent.id });
     log.info(`Posted ${row.kind} post ${row.id} for ${userId} (sentiment ${level})`);
   } catch (err) {
+    const delay = rateLimitDelay(err);
+    if (delay !== null) {
+      // A rate limit says nothing about the post itself, so it doesn't use up an attempt.
+      await deferRoast(ctx.pool, row.id, delay);
+      log.warn(`Roast ${row.id} rate-limited by Groq; retrying in ${delay}s`);
+      return false;
+    }
     await markRoastFailed(ctx.pool, row.id);
     log.warn(`Roast ${row.id} failed (attempt ${row.attempts}): ${err.message}`);
   }
+  return true;
 }
 
 async function tick(ctx) {
@@ -83,7 +93,7 @@ async function tick(ctx) {
   for (let i = 0; i < MAX_POSTS_PER_TICK; i++) {
     const row = await claimDueRoast(ctx.pool);
     if (!row) break;
-    await postRoast(row, ctx);
+    if (!(await postRoast(row, ctx))) break;
   }
 }
 

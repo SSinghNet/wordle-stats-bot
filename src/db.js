@@ -212,6 +212,17 @@ export async function markRoastFailed(db, id) {
   );
 }
 
+/** Puts a roast back in the queue after `seconds`, without using up an attempt (rate limits). */
+export async function deferRoast(db, id, seconds) {
+  await db.query(
+    `update roasts
+     set status = 'pending', attempts = greatest(attempts - 1, 0),
+         run_at = now() + make_interval(secs => $2)
+     where id = $1`,
+    [id, seconds],
+  );
+}
+
 export async function recentRoastBodies(db, limit = 15) {
   const { rows } = await db.query(
     `select body from roasts where status = 'posted' order by posted_at desc limit $1`,
