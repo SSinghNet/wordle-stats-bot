@@ -34,9 +34,9 @@ production Discord server while the Render bot is up either: both copies would a
    `feat: compliment good games`. Say why in the body when it isn't obvious.
 4. **Open a PR** with the template filled in, checklist included: copy
    `.github/pull_request_template.md` outside the repo (so it can't get committed), fill it
-   in, and run `gh pr create --title "<title>" --body-file <file>`. Plain `gh pr create` in a terminal
-   also prefills the template, but only if you choose to edit the body; skipping posts it
-   unfilled. Don't use `--fill`: it writes the body from the commits and skips the template.
+   in, and run `gh pr create --title "<title>" --body-file <file>`. Plain `gh pr create` in
+   a terminal also prefills the template, but only if you choose to edit the body; skipping
+   posts it unfilled. Don't use `--fill`: it writes the body from the commits and skips the template.
    Link the issue with `Closes #12`.
 5. **CI must pass.** The `test` check runs `npm test` on Node 24.
 6. **Squash-merge:** `gh pr merge --squash --delete-branch`. Render deploys `main`
@@ -51,18 +51,21 @@ production Discord server while the Render bot is up either: both copies would a
    worktree.
 
    Render deploys as soon as CI passes on `main`, so the schema has to lead the code:
-   - **Additive** (new table, nullable column): ship the migration in its own PR, push it,
-     then merge the code that uses it, and only once the push is done. A new `not null`
-     column needs a default, because the running code doesn't write it. Or start it
-     nullable, ship the code that writes it, backfill once the old instance is gone, and
-     add `not null` in a later migration.
-   - **Removal:** ship code that no longer uses the column or table, then drop it in a later
-     migration. If the column is `not null` without a default, first push a migration that
-     drops the constraint (or adds a default), or the new code's inserts fail.
-   - **Rename:** add the new column in its own migration, then ship code that writes both
-     columns. Old and new instances overlap during a deploy, and the old one writes only the
-     old column, so run the backfill after the old instance is gone. Then ship code that
-     reads and writes only the new column, and remove the old column as in **Removal**.
+   - **Additive** (new table or column): ship the migration in its own PR, push it, then
+     merge the code that uses it, and only once the push is done. A new `not null` column
+     needs a default, because the running code doesn't write it. Or start it nullable, ship
+     the code that writes it, backfill once the old instance is gone, and add `not null` in
+     a later migration.
+   - **Removal:** if the column is `not null` without a default, first push a migration
+     that drops the constraint (or adds a default). Then ship code that no longer uses the
+     column or table, and drop it in a later migration.
+   - **Rename** takes these PRs, each merged (and pushed, for migrations) before the next:
+     1. Migration: add the new column, nullable. If the old column is `not null` without a
+        default, drop that constraint in the same migration.
+     2. Code: write both columns, still read the old one.
+     3. Backfill the new column, after the old instance from step 2's deploy is gone.
+     4. Code: read and write only the new column.
+     5. Migration: drop the old column (and add `not null` to the new one if needed).
 8. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
    (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
    `git worktree prune`, and `git pull --ff-only` on `main`.
