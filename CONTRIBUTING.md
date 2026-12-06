@@ -9,15 +9,15 @@ change goes through a pull request.
 2. `npm ci`
 3. `cp .env.example .env` and fill it in. `docs/setup.md` says where each value comes from.
    Use a test server and test channels if you can. The live bot posts and pings real people.
+   Take `DATABASE_URL` from your own Supabase project or a branch database, never from the
+   linked production project.
 4. `npm test` runs every unit test. It needs no network, Discord or database.
 
-`npm start` runs the bot locally. Never point a local run at the production database: use a
-separate Supabase project or a branch database for `DATABASE_URL`. A local bot on the
-production database ingests results and claims due roasts with `skip locked`, then posts them
-to whatever `POST_CHANNEL_ID` its `.env` names. That is a test channel, where the real players
-never see them, or, with a copied production `.env`, the real channel, which then gets posts
-nobody reviewed. Don't run it against the production
-Discord server while the Render bot is up either: both copies would answer every
+`npm start` runs the bot locally. Never point a local run at the production database. A
+local bot there ingests results and claims due roasts with `skip locked`, and a claimed roast
+is used up. With a test `POST_CHANNEL_ID`, the real players never see it. With a copied
+production `.env`, it goes to the real channel unreviewed. Don't run it against the
+production Discord server while the Render bot is up either: both copies would answer every
 `/leaderboard`.
 
 ## Workflow
@@ -31,16 +31,18 @@ Discord server while the Render bot is up either: both copies would answer every
    `npm ci` in it before `npm test`.
 3. **Commit** in [Conventional Commits](https://www.conventionalcommits.org/) style:
    `feat: compliment good games`. Say why in the body when it isn't obvious.
-4. **Open a PR** with the template filled in, checklist included. In a terminal, plain
-   `gh pr create` opens the template in your editor. Without one (scripts, agents), copy
-   `.github/pull_request_template.md`, fill it in, and pass it with
-   `gh pr create --title "<title>" --body-file <file>`. Don't use `--fill`: it writes the
+4. **Open a PR** with the template filled in, checklist included: copy
+   `.github/pull_request_template.md`, fill it in, and run
+   `gh pr create --title "<title>" --body-file <file>`. Plain `gh pr create` in a terminal
+   also prefills the template, but only if you choose to edit the body; skipping posts it
+   unfilled. Don't use `--fill`: it writes the
    body from the commits and skips the template. Link the issue with `Closes #12`.
 5. **CI must pass.** The `test` check runs `npm test` on Node 24.
 6. **Squash-merge:** `gh pr merge --squash --delete-branch`. Render deploys `main`
    automatically after the merge.
 7. **Apply migrations from `main`.** If the PR adds a migration, run `supabase db push`
-   only after it merges, from an up-to-date `main`, never from a feature branch. A push from
+   only after it merges, in the main checkout after `git pull --ff-only`, never from a
+   feature branch. Worktrees aren't linked: the link lives in the ignored `supabase/.temp/`. A push from
    a branch changes the production schema before review, and if the PR then changes or
    closes, production holds a migration that `main` doesn't. Render deploys as soon as CI
    passes on `main`, so the schema has to lead the code: ship an additive migration (new

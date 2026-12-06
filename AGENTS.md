@@ -13,9 +13,9 @@ how each player did. It runs as one always-on Node process on a free Render web 
 ```bash
 npm ci              # install (lockfile is committed; keep versions pinned exactly)
 npm test            # node:test, no network or database needed
-npm start           # run the bot (reads .env)
+npm start           # run the bot (reads .env; never the production DATABASE_URL)
 npm run register    # register /leaderboard in GUILD_ID
-supabase db push    # apply migrations to the linked project
+supabase db push    # apply migrations; main checkout, after the PR merges
 supabase db advisors --linked
 ```
 
@@ -57,6 +57,8 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
 - **Every write must be safe to repeat.** Catch-up re-reads messages and two instances can
   overlap during a Render deploy. Use unique keys with `on conflict do nothing`,
   `for update skip locked` for claiming roasts, and advisory locks for planning.
+- **Local runs never touch production data.** A local bot on the production `DATABASE_URL`
+  claims and uses up real roasts. Use a separate Supabase project or a branch database.
 - **All state lives in Supabase.** Render's free instances restart at any time and lose local
   files. Never keep anything that matters in memory or on disk.
 - **Pings are opt-in per message.** Every message the bot sends sets `allowedMentions`. A roast
@@ -70,8 +72,8 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
   group's real games; refit them from real data if the scoring changes.
 - **Schema changes go in a new migration** in `supabase/migrations/` (`supabase migration new
   <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Run
-  `supabase db push` only from an up-to-date `main` after the PR merges, never from a feature
-  branch. Render deploys as soon as CI passes on `main`, so an additive migration ships in its
+  `supabase db push` only in the main checkout, on an up-to-date `main` after the PR merges,
+  never from a feature branch or worktree. Render deploys as soon as CI passes on `main`, so an additive migration ships in its
   own PR and gets pushed before the code that uses it merges; removals go code first. Run
   `supabase db advisors --linked` after pushing.
 - **Secrets stay out of Git.** `.env` is ignored. New env vars go in `.env.example`,
