@@ -46,9 +46,9 @@ production Discord server while the Render bot is up either: both copies would a
    `supabase db push`. Never push to production from a feature branch: that changes the
    schema before review, and if the PR then changes or closes, production holds a migration
    that `main` doesn't. Only the main checkout is linked to production (the link lives in
-   the ignored `supabase/.temp/`), so leave that link alone. To try a branch's migration on
-   your test database, run `supabase db push --db-url "<test DATABASE_URL>"` from the
-   worktree.
+   the ignored `supabase/.temp/`), so leave that link alone unless production itself moves
+   to a new project. To try a branch's migration on your test database, run
+   `supabase db push --db-url "<test DATABASE_URL>"` from the worktree.
 
    Render deploys as soon as CI passes on `main`, and the old instance keeps running until
    the new one is up, so two versions of the code overlap. Every migration has to work with
@@ -68,12 +68,13 @@ production Discord server while the Render bot is up either: both copies would a
    - **Rename:** avoid it if you can. Otherwise write the plan in the issue first and follow
      this order, each step live before the next:
      1. Migration: add the new column, nullable, with unique keys matching the old one's.
+        If the old column is `not null` without a default, drop that constraint here.
      2. Code: write both columns, read the old one.
      3. Migration: backfill (`update ... where new_col is null`), so it is safe to repeat.
-     4. Code and migration: read the new column, still writing both. Switch `on conflict`
-        targets, RLS policies and functions to the new column here.
-     5. Code: stop writing the old column.
-     6. Migration: drop the old column, as in **Removal**.
+     4. Migration: switch RLS policies and functions to the new column.
+     5. Code: read the new column and switch `on conflict` targets to it, still writing both.
+     6. Code: stop writing the old column.
+     7. Migration: drop the old column, as in **Removal**.
 
      If the old column is a primary key or other tables reference it, the issue's plan also
      says when the key and the foreign keys move.
