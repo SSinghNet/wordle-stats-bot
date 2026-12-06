@@ -212,7 +212,7 @@ export async function markRoastFailed(db, id) {
   );
 }
 
-export async function recentRoastBodies(db, limit = 5) {
+export async function recentRoastBodies(db, limit = 15) {
   const { rows } = await db.query(
     `select body from roasts where status = 'posted' order by posted_at desc limit $1`,
     [limit],

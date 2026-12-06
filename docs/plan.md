@@ -119,20 +119,25 @@ Every minute (`src/scheduler.js`):
 
 - `LEVELS`: one instruction per level, from -5 to +5. Intensity ramps up sharply at ±4 and ±5.
 - `PERSONAS`, picked by the level's sign:
-  - Compliments: quirky, adorkable and sincere, in the style of Jess from New Girl.
+  - Compliments: sincere and a little dorky, in the style of Jess from New Girl; zero or one emoji.
   - 0: a dry, deadpan shrug.
-  - Roasts: mean, unhinged and cursing, but only ever about the game.
-- `BASE_RULES`: speak straight to the player ("you"), all lowercase, one or two short
-  sentences, no guesses or words (the bot can't see them), never the level number. The post
-  doesn't have to be about Wordle, but never touches looks, identity, self-harm or slurs, and
-  never invents facts about someone's real life.
+  - Roasts: mean, unhinged and cursing. Threats are fine; blunt beats a long metaphor.
+- `BASE_RULES`: sound like a person typing fast in a group chat, not an AI being quirky.
+  Speak straight to the player ("you"), never by name (the ping already names them), all
+  lowercase, one or two short sentences, no guesses, letters or opponents (the bot can't see
+  them), never the level number. No narrating its own reaction, at most one comparison, and a
+  list of worn-out phrases to avoid. The post doesn't have to be about Wordle, but never
+  touches looks, identity, illness, self-harm or slurs, and never invents facts about someone's
+  real life.
+- Each persona carries two or three example lines for the feel, which the model is told not
+  to copy. Short examples steer the model better than lists of banned phrases.
 - Emojis only on compliments: `sanitizeRoast` strips them from shrugs and roasts.
 
 The stats only set the level. The user prompt carries no numbers, only these facts if true:
 
 - Daily: a 1/6, an X, or the group's best or worst score that day.
 - General: the group's best or worst record (among players with 10+ games, `careerStanding`).
-- Both include the last 5 posted posts so jokes don't repeat.
+- Both include the last 15 posted posts so jokes don't repeat.
 
 Model: `qwen/qwen3.8-27b` on Groq (picked over `openai/gpt-oss-20b` and `-120b` from side-by-side
 samples). `sanitizeRoast` strips every mention, `@` and `<think>` block (and emojis unless it's a compliment), lowercases the
