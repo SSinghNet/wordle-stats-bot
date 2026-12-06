@@ -57,24 +57,27 @@ production Discord server while the Render bot is up either: both copies would a
    a code deploy finished with the old instance gone.
    - **Additive** (new table or column): ship the migration in its own PR, push it, then
      merge the code that uses it. A new `not null` column can take a default only if that
-     default is right for every row, including rows the old code writes during the overlap.
-     Otherwise start it nullable, ship the code that writes it, backfill once that deploy is
-     live, and add `not null` in a later migration.
+     default is right for every row, including rows the live code writes until the code that
+     sets it is deployed. Otherwise start it nullable, ship the code that writes it (and
+     handles `null` in older rows), backfill once that deploy is live, and add `not null` in
+     a later migration.
    - **Removal:** (1) if the column is `not null` without a default, push a migration that
      drops the constraint or adds a default; (2) ship code that no longer uses the column or
-     table; (3) once that deploy is live, drop it in a migration that also updates any
-     policies, functions or views that name it. Never `cascade`: it can silently drop RLS
+     table; (3) once that deploy is live, drop it in a migration that also updates or drops
+     whatever depends on it: policies, functions, views, triggers and foreign keys. Never `cascade`: it can silently drop RLS
      policies.
    - **Rename:** avoid it if you can. Otherwise write the plan in the issue first and follow
      this order, each step live before the next:
-     1. Migration: add the new column, nullable, with unique keys matching the old one's.
+     1. Migration: add the new column, nullable, with the old one's unique keys, foreign
+        keys, checks and indexes.
         If the old column is `not null` without a default, drop that constraint here.
      2. Code: write both columns, read the old one.
      3. Migration: backfill (`update ... where new_col is null`), so it is safe to repeat.
-     4. Migration: switch RLS policies and functions to the new column.
+     4. Migration: switch RLS policies, functions, views and triggers to the new column.
      5. Code: read the new column and switch `on conflict` targets to it, still writing both.
      6. Code: stop writing the old column.
-     7. Migration: drop the old column, as in **Removal**.
+     7. Migration: drop the old column, as in **Removal**, and add `not null` to the new one
+        if the old one had it.
 
      If the old column is a primary key or other tables reference it, the issue's plan also
      says when the key and the foreign keys move.
