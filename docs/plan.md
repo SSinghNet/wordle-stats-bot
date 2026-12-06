@@ -116,6 +116,8 @@ Every minute (`src/scheduler.js`):
 3. Build stats, call Groq, sanitize, post. Success → `posted` with `body`, `message_id`,
    `posted_at`.
 4. Failure → back to `pending` 10 minutes later. After 3 attempts → `failed`.
+5. A Groq 429 is not a failure: the roast goes back to `pending` after Groq's `retry-after`
+   (1 minute to 1 hour), keeps its attempt, and the tick stops claiming more roasts.
 
 ### Prompts
 
@@ -197,7 +199,7 @@ Data API sees nothing.
 | 750 free instance hours per workspace per month | The bot uses ~744; keep it the only free service |
 | Render may restart free services at any time; local files are lost | All state in Supabase; catch-up on every start |
 | Supabase free projects pause after a week of low activity | Daily writes keep it awake |
-| Groq free tier is rate-limited | One call per roast, spread out; a 429 retries later |
+| Groq free tier is rate-limited | One call per roast, spread out; a 429 waits for `retry-after` without using an attempt |
 | Discord interactions must reply within 3 s | `/leaderboard` is one indexed query |
 
 ## Known limits
