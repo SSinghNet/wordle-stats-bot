@@ -137,14 +137,18 @@ export function sanitizeRoast(text, { emojis = false } = {}) {
 
 /**
  * The Discord message for one roast. Only `userId` may be pinged. A placeholder player
- * (a plain name that matched nobody in the server) is named in bold instead.
+ * (a plain name that matched nobody in the server) is named in bold instead. With
+ * `replyTo` (a message ID in the same channel) the post replies to it without pinging
+ * that message's author, and still posts if that message is gone.
  */
-export function roastMessage(userId, roast, name) {
-  if (!/^\d{15,25}$/.test(userId)) {
-    return { content: `**${name}** ${roast}`, allowedMentions: { parse: [] } };
-  }
+export function roastMessage(userId, roast, name, replyTo = null) {
+  const message = /^\d{15,25}$/.test(userId)
+    ? { content: `<@${userId}> ${roast}`, allowedMentions: { users: [userId], parse: [] } }
+    : { content: `**${name}** ${roast}`, allowedMentions: { parse: [] } };
+  if (!replyTo) return message;
   return {
-    content: `<@${userId}> ${roast}`,
-    allowedMentions: { users: [userId], parse: [] },
+    ...message,
+    allowedMentions: { ...message.allowedMentions, repliedUser: false },
+    reply: { messageReference: replyTo, failIfNotExists: false },
   };
 }

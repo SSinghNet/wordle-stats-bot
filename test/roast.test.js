@@ -23,6 +23,19 @@ test('roastMessage pings only its player', () => {
   });
 });
 
+test('roastMessage replies to the summary without pinging its author', () => {
+  const id = '111111111111111111';
+  assert.deepEqual(roastMessage(id, 'Nice X.', 'Ana', '999999999999999999'), {
+    content: `<@${id}> Nice X.`,
+    allowedMentions: { users: [id], parse: [], repliedUser: false },
+    reply: { messageReference: '999999999999999999', failIfNotExists: false },
+  });
+  assert.deepEqual(roastMessage('name:ana', 'Nice X.', 'ana', '999999999999999999').allowedMentions, {
+    parse: [],
+    repliedUser: false,
+  });
+});
+
 test('daily prompts only carry 1/6, X, and first or last place', () => {
   const base = { scoreValue: 4, rank: 3, groupSize: 6 };
   assert.deepEqual(dailyFacts(base), []);
