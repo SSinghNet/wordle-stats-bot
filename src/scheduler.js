@@ -39,7 +39,7 @@ async function writeRoast(row, { pool, groq, config }) {
     const stats = dailyStats(row.user_id, history, scores, row.puzzle_date);
     if (!stats) throw new Error(`No result for ${row.user_id} on ${row.puzzle_date}`);
     const level = dailySentiment(stats);
-    const text = await complete(groq, config.groqModel, dailyRoastMessages(name, stats, recent, level));
+    const text = await complete(groq, config.groqModel, dailyRoastMessages(stats, recent, level));
     return { userId: row.user_id, name, level, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
   }
 
@@ -54,7 +54,7 @@ async function writeRoast(row, { pool, groq, config }) {
   ]);
   const stats = careerStats(player.user_id, history, crowns, average);
   const level = careerSentiment(stats);
-  const text = await complete(groq, config.groqModel, generalRoastMessages(player.name, standing, recent, level));
+  const text = await complete(groq, config.groqModel, generalRoastMessages(standing, recent, level));
   return { userId: player.user_id, name: player.name, level, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
 }
 
