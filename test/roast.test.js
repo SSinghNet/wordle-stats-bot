@@ -23,6 +23,19 @@ test('roastMessage pings only its player', () => {
   });
 });
 
+test('roastMessage replies to the summary without pinging its author', () => {
+  const id = '111111111111111111';
+  assert.deepEqual(roastMessage(id, 'Nice X.', 'Ana', '999999999999999999'), {
+    content: `<@${id}> Nice X.`,
+    allowedMentions: { users: [id], parse: [], repliedUser: false },
+    reply: { messageReference: '999999999999999999', failIfNotExists: false },
+  });
+  assert.deepEqual(roastMessage('name:ana', 'Nice X.', 'ana', '999999999999999999').allowedMentions, {
+    parse: [],
+    repliedUser: false,
+  });
+});
+
 test('daily prompts only carry 1/6, X, and first or last place', () => {
   const base = { scoreValue: 4, rank: 3, groupSize: 6 };
   assert.deepEqual(dailyFacts(base), []);
@@ -35,7 +48,7 @@ test('daily prompts only carry 1/6, X, and first or last place', () => {
     "they had the group's worst score that day",
   ]);
   assert.deepEqual(dailyFacts({ scoreValue: 3, rank: 1, groupSize: 1 }), []); // alone isn't "first"
-  const [, user] = dailyRoastMessages('ana', base, [], 0);
+  const [, user] = dailyRoastMessages(base, [], 0);
   assert.equal(/\d\/6|average|streak/.test(user.content), false);
 });
 
@@ -52,14 +65,22 @@ test('sanitizeRoast removes emojis and reasoning tags', () => {
 
 test('every prompt speaks directly to them; only compliments use emojis', () => {
   const prompt = (level) =>
-    dailyRoastMessages('ana', { scoreValue: 4, rank: 2, groupSize: 3 }, [], level)[0].content;
+    dailyRoastMessages({ scoreValue: 4, rank: 2, groupSize: 3 }, [], level)[0].content;
   for (const level of [-5, 0, 5]) assert.match(prompt(level), /second person/);
   assert.match(prompt(-3), /no emojis/);
   assert.match(prompt(0), /no emojis/);
-  assert.match(prompt(3), /use emojis/);
+  assert.match(prompt(3), /zero or one emoji/);
 });
 
 test('sanitizeRoast keeps emojis only when allowed', () => {
   assert.equal(sanitizeRoast('you ate 🎉', { emojis: true }), 'you ate 🎉');
   assert.equal(sanitizeRoast('you ate 🎉'), 'you ate');
+});
+
+test('no prompt uses their name', () => {
+  for (const level of [-5, 0, 5]) {
+    const [system, user] = dailyRoastMessages({ scoreValue: 4, rank: 2, groupSize: 3 }, [], level);
+    assert.match(system.content, /don't use their name/);
+    assert.match(user.content, /^\w+( \w+)? them /);
+  }
 });

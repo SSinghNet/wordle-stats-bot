@@ -11,6 +11,7 @@ import {
   pickRandomPlayer,
   playerHistory,
   recentRoastBodies,
+  resultMessageId,
 } from './db.js';
 import { complete } from './groq.js';
 import { log } from './log.js';
@@ -31,16 +32,19 @@ async function writeRoast(row, { pool, groq, config }) {
   const recent = await recentRoastBodies(pool);
 
   if (row.kind === 'daily') {
-    const [name, history, scores] = await Promise.all([
+    const [name, history, scores, summaryId] = await Promise.all([
       getPlayerName(pool, row.user_id),
       playerHistory(pool, row.user_id),
       dayScores(pool, row.puzzle_date),
+      resultMessageId(pool, row.user_id, row.puzzle_date),
     ]);
     const stats = dailyStats(row.user_id, history, scores, row.puzzle_date);
     if (!stats) throw new Error(`No result for ${row.user_id} on ${row.puzzle_date}`);
     const level = dailySentiment(stats);
-    const text = await complete(groq, config.groqModel, dailyRoastMessages(name, stats, recent, level));
-    return { userId: row.user_id, name, level, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
+    const text = await complete(groq, config.groqModel, dailyRoastMessages(stats, recent, level));
+    // Discord replies only work within one channel, so reply only when roasts go where summaries do.
+    const replyTo = config.postChannelId === config.channelId ? summaryId : null;
+    return { userId: row.user_id, name, level, replyTo, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
   }
 
   // General post: the player is picked now, uniformly from everyone who has played.
@@ -54,16 +58,16 @@ async function writeRoast(row, { pool, groq, config }) {
   ]);
   const stats = careerStats(player.user_id, history, crowns, average);
   const level = careerSentiment(stats);
-  const text = await complete(groq, config.groqModel, generalRoastMessages(player.name, standing, recent, level));
+  const text = await complete(groq, config.groqModel, generalRoastMessages(standing, recent, level));
   return { userId: player.user_id, name: player.name, level, body: sanitizeRoast(text, { emojis: allowsEmojis(level) }) };
 }
 
 async function postRoast(row, ctx) {
   try {
-    const { userId, name, level, body } = await writeRoast(row, ctx);
+    const { userId, name, level, body, replyTo } = await writeRoast(row, ctx);
     if (!body) throw new Error('Roast was empty after sanitizing');
     const channel = await ctx.client.channels.fetch(ctx.config.postChannelId);
-    const sent = await channel.send(roastMessage(userId, body, name));
+    const sent = await channel.send(roastMessage(userId, body, name, replyTo));
     await markRoastPosted(ctx.pool, row.id, { userId, body, messageId: sent.id });
     log.info(`Posted ${row.kind} post ${row.id} for ${userId} (sentiment ${level})`);
   } catch (err) {
