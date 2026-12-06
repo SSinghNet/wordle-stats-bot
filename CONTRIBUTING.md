@@ -54,7 +54,8 @@ production Discord server while the Render bot is up either: both copies would a
    - **Additive** (new table, nullable column): ship the migration in its own PR, push it,
      then merge the code that uses it.
    - **Removal:** ship code that no longer uses the column or table, then drop it in a later
-     migration.
+     migration. If the column is `not null` without a default, first push a migration that
+     drops the constraint (or adds a default), or the new code's inserts fail.
    - **Rename:** add the new column in its own migration, then ship code that writes both
      columns and backfill. Old and new instances overlap during a deploy, so switch reads to
      the new column only once the backfill is done and the old instance is gone. Drop the

@@ -23,7 +23,8 @@ From zero to a running bot. Every service here has a free tier that covers it.
 The production project `wordle-stats-bot` is linked in the main checkout's `supabase/` and
 the schema is already pushed. Its `DATABASE_URL` belongs only in Render. For local runs, make
 a separate project (or a branch database), load the schema with
-`supabase db push --db-url "<its URL>"` without relinking, and put its URL in your `.env`.
+`supabase db push --db-url "<its URL>"` without relinking (percent-encode special
+characters in the password), and put its URL in your `.env`.
 For a fresh production project:
 
 ```bash
@@ -75,9 +76,10 @@ connection to Discord doesn't count.
 
 ## 7. Launch checklist
 
-Check these on the Render deploy, which is the only bot on the production database.
-
 - [ ] `npm test` passes
+
+Check the rest on the Render deploy, which is the only bot on the production database.
+
 - [ ] First start backfilled; per-player counts match a few days checked by hand
 - [ ] Restarting inserts nothing twice and schedules nothing twice
 - [ ] cron-job.org shows a 200 every 10 minutes
