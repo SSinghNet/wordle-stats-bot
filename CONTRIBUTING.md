@@ -64,8 +64,8 @@ production Discord server while the Render bot is up either: both copies would a
    - **Removal:** (1) if the column is `not null` without a default, push a migration that
      drops the constraint or adds a default; (2) ship code that no longer uses the column or
      table; (3) once that deploy is live, drop it in a migration that also updates or drops
-     whatever depends on it: policies, functions, views, triggers and foreign keys. Never `cascade`: it can silently drop RLS
-     policies.
+     whatever depends on it: policies, functions, views, triggers and foreign keys. Never
+     `cascade`: it can silently drop RLS policies.
    - **Rename:** avoid it if you can. Otherwise write the plan in the issue first and follow
      this order, each step live before the next:
      1. Migration: add the new column, nullable, with the old one's unique keys, foreign
