@@ -56,19 +56,27 @@ production Discord server while the Render bot is up either: both copies would a
    PRs waits, before each next step, until the previous one is live: a migration pushed, or
    a code deploy finished with the old instance gone.
    - **Additive** (new table or column): ship the migration in its own PR, push it, then
-     merge the code that uses it. A new `not null` column needs a default, because the
-     running code doesn't write it. Or start it nullable, ship the code that writes it,
-     backfill once that deploy is live, and add `not null` in a later migration.
+     merge the code that uses it. A new `not null` column can take a default only if that
+     default is right for every row, including rows the old code writes during the overlap.
+     Otherwise start it nullable, ship the code that writes it, backfill once that deploy is
+     live, and add `not null` in a later migration.
    - **Removal:** (1) if the column is `not null` without a default, push a migration that
      drops the constraint or adds a default; (2) ship code that no longer uses the column or
      table; (3) once that deploy is live, drop it in a migration that also updates any
      policies, functions or views that name it. Never `cascade`: it can silently drop RLS
      policies.
-   - **Rename:** avoid it if you can. If you can't, add the new column, move the code over
-     while both exist, and drop the old one, with every step safe under the overlap. That
-     includes keys, `on conflict` targets and RLS policies. Write the plan in the issue
-     before the first PR. Backfills are migrations too, written to be safe to repeat
-     (`where new_col is null`).
+   - **Rename:** avoid it if you can. Otherwise write the plan in the issue first and follow
+     this order, each step live before the next:
+     1. Migration: add the new column, nullable, with unique keys matching the old one's.
+     2. Code: write both columns, read the old one.
+     3. Migration: backfill (`update ... where new_col is null`), so it is safe to repeat.
+     4. Code and migration: read the new column, still writing both. Switch `on conflict`
+        targets, RLS policies and functions to the new column here.
+     5. Code: stop writing the old column.
+     6. Migration: drop the old column, as in **Removal**.
+
+     If the old column is a primary key or other tables reference it, the issue's plan also
+     says when the key and the foreign keys move.
 8. **Clean up:** remove the worktree (`git worktree remove <path>`), delete the local branch
    (`git branch -D <branch>`; squash merges need `-D`), then `git fetch --prune`,
    `git worktree prune`, and `git pull --ff-only` on `main`.

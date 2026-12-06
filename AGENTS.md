@@ -71,16 +71,18 @@ Node 24 (`engines` in `package.json`, matches Render's default). ES modules only
   life. The sentiment bands in `src/stats.js` (`DAILY_STEPS`, `CAREER_STEPS`) are fit to the
   group's real games; refit them from real data if the scoring changes.
 - **Schema changes go in a new migration** in `supabase/migrations/` (`supabase migration new
-  <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Push
-  to production (`supabase db push`) only in the main checkout, on an up-to-date `main`
-  after the PR merges, and run `supabase db advisors --linked` after. Never relink that
-  checkout. Test a branch's migration with `supabase db push --db-url "<test URL>"` from the
-  worktree. Render deploys as soon as CI passes on `main`, so the schema leads the code: an
-  additive migration ships in its own PR and is pushed before the code that uses it merges
-  (a new `not null` column needs a default or starts nullable). Removals go: relax `not null`
-  if it has no default, then code, then drop once that deploy is live (never `cascade`).
-  Avoid renames; plan any in the issue first. Each step waits for the previous one to be
-  live, because old and new instances overlap during a deploy; see `CONTRIBUTING.md`, step 7.
+  <name>`), never by editing an applied one. Keep RLS enabled on every `public` table. Push to
+  production (`supabase db push`) only in the main checkout, on an up-to-date `main` after the
+  PR merges, and run `supabase db advisors --linked` after. Never relink that checkout, unless
+  production itself moves to a new project. Test a branch's migration with `supabase db push
+  --db-url "<test URL>"` from the worktree. Render deploys as soon as CI passes on `main`, and
+  old and new instances overlap during a deploy, so the schema leads the code and each step
+  waits for the previous one to be live. An additive migration ships in its own PR and is
+  pushed before the code that uses it merges (a new `not null` column takes a default only if
+  it is right for every row; otherwise it starts nullable). Removals go: relax `not null` if it
+  has no default, then code, then drop once that deploy is live (never `cascade`). Avoid
+  renames; if one is needed, plan it in the issue and keep writing both columns until reads
+  have moved to the new one after the backfill. Details: `CONTRIBUTING.md`, step 7.
 - **Secrets stay out of Git.** `.env` is ignored. New env vars go in `.env.example`,
   `src/config.js`, `render.yaml` (as `sync: false` for secrets) and `docs/setup.md`.
 - **Pin dependencies exactly** and commit `package-lock.json`. Prefer releases at least two
