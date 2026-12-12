@@ -14,8 +14,12 @@ import { isDiscordId } from './names.js';
 
 export const PERIODS = {
   week: 'This week',
+  last7: 'Last 7 days',
   month: 'This month',
+  last30: 'Last 30 days',
+  quarter: 'This quarter',
   year: 'This year',
+  last365: 'Last 365 days',
   all: 'All time',
 };
 
@@ -145,11 +149,26 @@ function fitItems(items, separator, budget) {
   return '';
 }
 
+/**
+ * Games a regular needs in a period: half its puzzles, capped so long periods (year, all
+ * time) still rank everyone who plays a lot.
+ */
+export const regularMinGames = (days) => Math.min(Math.ceil(days / 2), REGULAR_CAP);
+
+/**
+ * Where a player ranks among the period's regulars by `sort`, as on the leaderboard.
+ * Returns {rank, total, minGames}; rank is null when the player isn't a regular.
+ */
+export function regularRank({ rows, days }, userId, sort = 'avg') {
+  const minGames = regularMinGames(days);
+  const regulars = sortRows(rows.filter((r) => r.played >= minGames), sort);
+  const index = regulars.findIndex((r) => r.user_id === userId);
+  return { rank: index === -1 ? null : index + 1, total: regulars.length, minGames };
+}
+
 /** Splits the board into the listed (sorted) players and, for regulars only, those with too few games. */
 function arrange({ rows, days }, state) {
-  // A regular plays half the period's puzzles, capped so long periods (year, all time)
-  // still rank everyone who plays a lot.
-  const minGames = Math.min(Math.ceil(days / 2), REGULAR_CAP);
+  const minGames = regularMinGames(days);
   const regularsOnly = state.show === 'reg';
   const listed = sortRows(regularsOnly ? rows.filter((r) => r.played >= minGames) : rows, state.sort, state.order);
   const tooFew = regularsOnly ? sortRows(rows.filter((r) => r.played < minGames), 'played') : [];

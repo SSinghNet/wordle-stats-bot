@@ -16,7 +16,7 @@ to sleep.
 ```
 cron-job.org ──GET /health every 10 min──▶ ┌──────────────────────────┐
                                             │ Bot on Render (free)     │──▶ Groq (one call per roast)
-Discord ──summaries, /leaderboard─────────▶ │ discord.js gateway       │
+Discord ──summaries, slash commands───────▶ │ discord.js gateway       │
 Discord ◀──roasts, replies───────────────── │ 1-minute roast scheduler │◀─▶ Supabase Postgres
                                             │ /health web route        │    (players, results, roasts, state)
                                             └──────────────────────────┘
@@ -156,8 +156,9 @@ text and caps it at 400 characters; the code adds the single ping itself.
 
 ## /leaderboard
 
-Options: `period` (`week`, `month` default, `year`, `all`; calendar periods in `GROUP_TIMEZONE`,
-weeks start on Monday) and `sort` (below). One SQL query, no LLM call, so it answers well inside
+Options: `period` and `sort` (below). Periods, all in `GROUP_TIMEZONE`: calendar `week` (starts
+on Monday), `month` (default), `quarter` and `year`; rolling `last7`, `last30` and `last365`,
+the N puzzles before today (each summary is for yesterday's puzzle); and `all`. One SQL query, no LLM call, so it answers well inside
 Discord's 3-second limit.
 
 The reply is a Wordle-green embed with one line per player: a medal for the top 3 (or the
@@ -180,6 +181,27 @@ Nothing is stored. Each component's customId holds the view it leads to,
 validated, and an invalid one gets an ephemeral "out of date" reply. The person who ran the
 command updates the message in place. Anyone else gets an ephemeral copy at the view they picked,
 and they can then page through it themselves.
+
+## /history
+
+Option: `user` (default: whoever ran it). A Wordle-green embed lists the player's games, newest
+first, ten a page: date, score, their place that day (1 + players who scored better, so ties
+share it) out of how many played, and 👑 for the day's best. ◀ / page x of y / ▶ buttons appear
+when there is more than one page. Like `/leaderboard`, nothing is stored: each button's customId
+is `hist:<slot>:<userId>:<page>`, validated on click, and the page is clamped to the last one.
+The person who ran it pages in place; anyone else gets an ephemeral copy. Two small queries
+(a count, then one page). Pings nobody.
+
+## /stats
+
+Options: `user` (default: whoever ran it) and `period` (the `/leaderboard` periods, default
+`all`). One embed: games played, win rate and X count, average, median, spread (standard
+deviation and variance of their scores), best and worst, crowns, games solved in 1 or 2, the
+current and longest streak of puzzle days in a row within the period (current only while they
+have the newest puzzle), their rank by average among the period's regulars (same rule as
+`/leaderboard`) or how many more games they need, and a bar chart of their scores. X counts as 7.
+Built from the player's games, the period's leaderboard rows and the newest puzzle date, read in
+parallel; the numbers are computed in `src/playerstats.js`. Pings nobody.
 
 ## Data model
 
@@ -205,7 +227,7 @@ Data API sees nothing.
 | Render may restart free services at any time; local files are lost | All state in Supabase; catch-up on every start |
 | Supabase free projects pause after a week of low activity | Daily writes keep it awake |
 | Groq free tier is rate-limited | One call per roast, spread out; a 429 waits for `retry-after` without using an attempt |
-| Discord interactions must reply within 3 s | `/leaderboard` is one indexed query |
+| Discord interactions must reply within 3 s | `/leaderboard`, `/history` and `/stats` are a few small indexed queries |
 
 ## Known limits
 
@@ -214,3 +236,5 @@ Data API sees nothing.
 - A plain name for someone who only ever joined other people's games (never pressed "Play
   now!" first) has no sightings. In a fresh summary it falls back to current names; in
   history it becomes a placeholder.
+- `/history` and `/stats` take a Discord user, so a `name:` placeholder player can't be looked
+  up until it merges into a real user. Their games still count on `/leaderboard`.

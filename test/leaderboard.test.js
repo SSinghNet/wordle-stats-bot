@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ActionRowBuilder, EmbedBuilder } from 'discord.js';
+import { PERIODS as DATE_PERIODS } from '../src/dates.js';
 import {
   DEFAULT_STATE,
+  PERIODS,
   LEADERBOARD_COLOR,
   PAGE_SIZE,
   SORTS,
@@ -13,6 +15,7 @@ import {
   parseId,
   sortRows,
   rankedLines,
+  regularRank,
   stateFromComponent,
 } from '../src/leaderboard.js';
 
@@ -168,7 +171,10 @@ test('components: period and sort selects, then paging, reverse and filter butto
   assert.equal(period.components[0].custom_id, encodeId('period', at));
   assert.deepEqual(
     period.components[0].options.map((o) => [o.value, o.default]),
-    [['week', false], ['month', true], ['year', false], ['all', false]],
+    [
+      ['week', false], ['last7', false], ['month', true], ['last30', false],
+      ['quarter', false], ['year', false], ['last365', false], ['all', false],
+    ],
   );
   assert.equal(sort.components[0].options.length, Object.keys(SORTS).length);
   assert.equal(sort.components[0].options.find((o) => o.default).value, 'avg');
@@ -300,4 +306,16 @@ test('long periods cap the regulars threshold at REGULAR_CAP games', () => {
   const text = (embeds[0].data ?? embeds[0]).description;
   assert.match(text, /fewer than 20/);
   assert.match(text, /^🥇 <@111111111111111111> — /m);
+});
+
+test('every leaderboard period has a start date', () => {
+  assert.deepEqual(Object.keys(PERIODS), DATE_PERIODS);
+});
+
+test('regularRank: rank by average among regulars only', () => {
+  // 10 puzzles: regulars need 5 games. Ana (3.2, 10 games), Ben (3.5, 6), Cy (4.0, 5); Dev has 2.
+  assert.deepEqual(regularRank(fourPlayers, ANA), { rank: 1, total: 3, minGames: 5 });
+  assert.deepEqual(regularRank(fourPlayers, 'name:cy'), { rank: 3, total: 3, minGames: 5 });
+  assert.deepEqual(regularRank(fourPlayers, DEV), { rank: null, total: 3, minGames: 5 });
+  assert.deepEqual(regularRank(fourPlayers, BEN, 'played'), { rank: 2, total: 3, minGames: 5 });
 });

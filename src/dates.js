@@ -58,19 +58,34 @@ export function puzzleDateFor(postedAt, timeZone) {
   return addDays(localDate(postedAt, timeZone), -1);
 }
 
-export const PERIODS = ['week', 'month', 'year', 'all'];
+export const PERIODS = ['week', 'last7', 'month', 'last30', 'quarter', 'year', 'last365', 'all'];
 
-/** First puzzle date of a calendar period containing `today`. Weeks start on Monday. */
+/**
+ * First puzzle date of a period containing `today`. Calendar periods (week, month, quarter,
+ * year) start on their first day; weeks start on Monday. Rolling periods (lastN) cover the N
+ * puzzles before today, since each summary is for yesterday's puzzle.
+ */
 export function periodStart(period, today) {
   switch (period) {
     case 'week': {
       const dayOfWeek = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
       return addDays(today, -((dayOfWeek + 6) % 7));
     }
+    case 'last7':
+      return addDays(today, -7);
     case 'month':
       return `${today.slice(0, 7)}-01`;
+    case 'last30':
+      return addDays(today, -30);
+    case 'quarter': {
+      const month = Number(today.slice(5, 7));
+      const first = month - ((month - 1) % 3);
+      return `${today.slice(0, 4)}-${String(first).padStart(2, '0')}-01`;
+    }
     case 'year':
       return `${today.slice(0, 4)}-01-01`;
+    case 'last365':
+      return addDays(today, -365);
     case 'all':
       return '2021-01-01'; // before Wordle existed
     default:

@@ -52,7 +52,7 @@ defaults to `qwen/qwen3.8-27b`; check it's still on Groq's models page.
 cp .env.example .env   # fill in every value, with the test database and a test channel
 npm ci
 npm test
-npm run register       # once: adds /leaderboard to your server
+npm run register       # once: adds /leaderboard, /history and /stats to your server
 npm start
 ```
 
@@ -89,4 +89,5 @@ Check the rest on the Render deploy, which is the only bot on the production dat
 - [ ] A new summary schedules one roast per player within 16 hours, each pinging only that player
 - [ ] A general roast posts: `insert into roasts (kind, run_at) values ('general', now());`
 - [ ] `/leaderboard` works for each period
+- [ ] `/history` pages through a player's games, and `/stats` works for each period
 - [ ] Switch `POST_CHANNEL_ID` to the real channel and redeploy
