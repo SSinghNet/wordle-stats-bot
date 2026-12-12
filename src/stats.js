@@ -7,8 +7,8 @@ export const scoreLabel = (score) => (score === FAIL ? 'X' : String(score));
 const average = (scores) =>
   scores.length === 0 ? null : Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) / 100;
 
-/** Consecutive puzzle days played, ending at the last game in `history`. */
-function streakEndingAt(history, index) {
+/** Consecutive puzzle days played, ending at `history[index]`. */
+export function streakEndingAt(history, index) {
   let streak = 1;
   for (let i = index; i > 0; i--) {
     if (addDays(history[i - 1].puzzle_date, 1) !== history[i].puzzle_date) break;
@@ -17,7 +17,7 @@ function streakEndingAt(history, index) {
   return streak;
 }
 
-function longestStreak(history) {
+export function longestStreak(history) {
   let best = 0;
   let run = 0;
   history.forEach((game, i) => {

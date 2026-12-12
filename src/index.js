@@ -1,5 +1,7 @@
 import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import * as history from './commands/history.js';
 import * as leaderboard from './commands/leaderboard.js';
+import * as stats from './commands/stats.js';
 import { loadConfig } from './config.js';
 import { createPool, releaseStuckRoasts } from './db.js';
 import { createGroq } from './groq.js';
@@ -21,7 +23,7 @@ const client = new Client({
 });
 
 const ctx = { pool, groq, client, config };
-const commands = new Map([[leaderboard.data.name, leaderboard]]);
+const commands = new Map([leaderboard, history, stats].map((c) => [c.data.name, c]));
 
 // Render needs the port bound quickly, so start this before logging in.
 const server = startHealthServer({ port: config.port, isDiscordReady: () => client.isReady() });
@@ -56,11 +58,19 @@ client.on(Events.InteractionCreate, async (interaction) => {
   let label;
   if (interaction.isChatInputCommand()) {
     const command = commands.get(interaction.commandName);
-    if (!command) return;
-    run = () => command.execute(interaction, ctx);
+    // A command registered before this version deployed: answer instead of timing out.
+    run = command
+      ? () => command.execute(interaction, ctx)
+      : () =>
+          interaction.reply({
+            content: 'That command isn\'t ready yet. Try again in a few minutes.',
+            flags: MessageFlags.Ephemeral,
+            allowedMentions: { parse: [] },
+          });
     label = `/${interaction.commandName}`;
   } else if (interaction.isMessageComponent()) {
-    // Selects and buttons carry their whole state in the customId; see src/leaderboard.js.
+    // Selects and buttons carry their whole state in the customId; see src/leaderboard.js
+    // and src/history.js.
     const command = [...commands.values()].find((c) => c.ownsComponent?.(interaction.customId));
     if (!command) return;
     run = () => command.handleComponent(interaction, ctx);

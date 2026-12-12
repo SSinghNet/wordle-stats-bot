@@ -25,5 +25,12 @@ test('periodStart', () => {
   assert.equal(periodStart('month', '2026-11-28'), '2026-11-01');
   assert.equal(periodStart('year', '2026-11-28'), '2026-01-01');
   assert.equal(periodStart('all', '2026-11-28'), '2021-01-01');
+  assert.equal(periodStart('last7', '2026-11-28'), '2026-11-21'); // puzzles 11-21 to 11-27
+  assert.equal(periodStart('last30', '2026-03-01'), '2026-01-30');
+  assert.equal(periodStart('last365', '2026-11-28'), '2025-11-28');
+  assert.equal(periodStart('quarter', '2026-11-28'), '2026-10-01');
+  assert.equal(periodStart('quarter', '2026-01-01'), '2026-01-01');
+  assert.equal(periodStart('quarter', '2026-06-30'), '2026-04-01');
+  assert.equal(periodStart('quarter', '2026-09-15'), '2026-07-01');
   assert.throws(() => periodStart('decade', '2026-11-28'));
 });

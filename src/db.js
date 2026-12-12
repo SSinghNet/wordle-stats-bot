@@ -356,6 +356,46 @@ export async function crownCount(db, userId) {
   return rows[0].crowns;
 }
 
+/** How many games a player has, for /history paging. */
+export async function gameCount(db, userId) {
+  const { rows } = await db.query('select count(*)::int as n from results where user_id = $1', [userId]);
+  return rows[0].n;
+}
+
+/**
+ * One page of a player's games, newest first, each with their place that day
+ * (1 + players who scored better, so ties share a place) and how many played.
+ */
+export async function historyPage(db, userId, limit, offset) {
+  const { rows } = await db.query(
+    `select r.puzzle_date, r.score,
+            (select count(*)::int from results d where d.puzzle_date = r.puzzle_date) as players,
+            (select 1 + count(*)::int from results d
+              where d.puzzle_date = r.puzzle_date and d.score < r.score) as rank
+     from results r
+     where r.user_id = $1
+     order by r.puzzle_date desc
+     limit $2 offset $3`,
+    [userId, limit, offset],
+  );
+  return rows;
+}
+
+/** A player's games from `startDate` on, oldest first. */
+export async function playerHistorySince(db, userId, startDate) {
+  const { rows } = await db.query(
+    'select puzzle_date, score from results where user_id = $1 and puzzle_date >= $2 order by puzzle_date',
+    [userId, startDate],
+  );
+  return rows;
+}
+
+/** The newest puzzle date anyone has a result for, or null. */
+export async function latestPuzzleDate(db) {
+  const { rows } = await db.query('select max(puzzle_date) as latest from results');
+  return rows[0].latest;
+}
+
 export async function leaderboardRows(db, startDate) {
   const { rows } = await db.query(
     `with period as (
