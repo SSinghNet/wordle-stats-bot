@@ -1,4 +1,4 @@
-import { LEADERBOARD_COLOR, PERIODS, regularRank } from './leaderboard.js';
+import { LEADERBOARD_COLOR, PERIODS, regularRank, winPercent } from './leaderboard.js';
 import { longestStreak, scoreLabel, streakEndingAt } from './stats.js';
 
 /** /stats: one player's numbers for a period. Pure; the command does the queries. */
@@ -85,10 +85,6 @@ function standingText({ rank, total, minGames, played }) {
   const more = minGames - played;
   return `Not a regular yet (${more} more game${more === 1 ? '' : 's'})`;
 }
-
-/** Win rate as a whole percent, rounded down whenever there is an X so it never reads 100%. */
-export const winPercent = ({ winRate, fails }) =>
-  fails > 0 ? Math.floor(winRate * 100) : Math.round(winRate * 100);
 
 /** Embed data for `new EmbedBuilder(data)`. The player is linked as `<@id>`, which never pings. */
 export function statsEmbed(userId, period, stats) {

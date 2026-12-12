@@ -165,7 +165,8 @@ The reply is a Wordle-green embed with one line per player: a medal for the top 
 rank), the player linked as `<@id>`, then their stats with the sorted-by stat first in bold, e.g.
 `🥇 <@id> — **3.75 avg** · 24 played · 0 X · 👑 13`. Mentions in embeds never ping, and every
 reply sets `allowedMentions: { parse: [] }`. Placeholder players are bold. The footer has the
-puzzle count and the sort. X counts as 7.
+puzzle count and the sort. X counts as 7. Win rates (here and in `/stats`) are whole percents rounded
+down, so any X keeps them under 100%.
 
 Sorts, each best first with tie-breaks: average (then games played), games played (then
 average), win rate (then games, average), crowns (then average), solved in 1 or 2 (then

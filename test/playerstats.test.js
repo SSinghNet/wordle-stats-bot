@@ -9,8 +9,8 @@ import {
   statsEmbed,
   statsMessage,
   variance,
-  winPercent,
 } from '../src/playerstats.js';
+import { winPercent } from '../src/leaderboard.js';
 
 const ANA = '111111111111111111';
 const BEN = '222222222222222222';
@@ -107,10 +107,20 @@ test('statsEmbed: fields, standing and no-games text', () => {
 });
 
 test('winPercent never reads 100% with an X', () => {
-  assert.equal(winPercent({ winRate: 199 / 200, fails: 1 }), 99);
-  assert.equal(winPercent({ winRate: 1, fails: 0 }), 100);
-  assert.equal(winPercent({ winRate: 2 / 3, fails: 1 }), 66);
-  assert.equal(winPercent({ winRate: 0, fails: 3 }), 0);
+  assert.equal(winPercent({ played: 200, fails: 1 }), 99);
+  assert.equal(winPercent({ played: 7, fails: 0 }), 100);
+  assert.equal(winPercent({ played: 3, fails: 1 }), 66);
+  assert.equal(winPercent({ played: 3, fails: 3 }), 0);
+  assert.equal(winPercent({ played: 0, fails: 0 }), 0);
+  // Float error would floor these one low.
+  assert.equal(winPercent({ played: 100, fails: 71 }), 29);
+  assert.equal(winPercent({ played: 50, fails: 21 }), 58);
+  for (let played = 1; played <= 400; played++) {
+    for (let wins = 0; wins <= played; wins++) {
+      assert.equal(winPercent({ played, fails: played - wins }), Math.floor((wins * 100) / played));
+      if (wins < played) assert.ok(winPercent({ played, fails: played - wins }) < 100);
+    }
+  }
 });
 
 test('statsMessage never pings', () => {
