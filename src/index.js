@@ -58,8 +58,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
   let label;
   if (interaction.isChatInputCommand()) {
     const command = commands.get(interaction.commandName);
-    if (!command) return;
-    run = () => command.execute(interaction, ctx);
+    // A command registered before this version deployed: answer instead of timing out.
+    run = command
+      ? () => command.execute(interaction, ctx)
+      : () =>
+          interaction.reply({
+            content: 'That command isn\'t ready yet. Try again in a few minutes.',
+            flags: MessageFlags.Ephemeral,
+            allowedMentions: { parse: [] },
+          });
     label = `/${interaction.commandName}`;
   } else if (interaction.isMessageComponent()) {
     // Selects and buttons carry their whole state in the customId; see src/leaderboard.js

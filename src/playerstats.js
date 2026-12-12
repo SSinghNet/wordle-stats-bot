@@ -86,6 +86,10 @@ function standingText({ rank, total, minGames, played }) {
   return `Not a regular yet (${more} more game${more === 1 ? '' : 's'})`;
 }
 
+/** Win rate as a whole percent, rounded down whenever there is an X so it never reads 100%. */
+export const winPercent = ({ winRate, fails }) =>
+  fails > 0 ? Math.floor(winRate * 100) : Math.round(winRate * 100);
+
 /** Embed data for `new EmbedBuilder(data)`. The player is linked as `<@id>`, which never pings. */
 export function statsEmbed(userId, period, stats) {
   const embed = {
@@ -100,7 +104,7 @@ export function statsEmbed(userId, period, stats) {
     description: `<@${userId}>`,
     fields: [
       field('Played', stats.played),
-      field('Win rate', `${Math.round(stats.winRate * 100)}% (${stats.fails} X)`),
+      field('Win rate', `${winPercent(stats)}% (${stats.fails} X)`),
       field('Average', stats.average.toFixed(2)),
       field('Median', stats.median),
       field('Spread', `σ ${stats.stdDev.toFixed(2)} · variance ${stats.variance.toFixed(2)}`),

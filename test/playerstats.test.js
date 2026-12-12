@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EmbedBuilder } from 'discord.js';
-import { distributionChart, median, ordinal, playerStats, statsEmbed, statsMessage, variance } from '../src/playerstats.js';
+import {
+  distributionChart,
+  median,
+  ordinal,
+  playerStats,
+  statsEmbed,
+  statsMessage,
+  variance,
+  winPercent,
+} from '../src/playerstats.js';
 
 const ANA = '111111111111111111';
 const BEN = '222222222222222222';
@@ -95,6 +104,13 @@ test('statsEmbed: fields, standing and no-games text', () => {
   assert.equal(fewer.fields.find((f) => f.name === 'Standing').value, 'Not a regular yet (1 more game)');
 
   assert.equal(statsEmbed(BEN, 'week', null).description, `<@${BEN}> has no games in this period.`);
+});
+
+test('winPercent never reads 100% with an X', () => {
+  assert.equal(winPercent({ winRate: 199 / 200, fails: 1 }), 99);
+  assert.equal(winPercent({ winRate: 1, fails: 0 }), 100);
+  assert.equal(winPercent({ winRate: 2 / 3, fails: 1 }), 66);
+  assert.equal(winPercent({ winRate: 0, fails: 3 }), 0);
 });
 
 test('statsMessage never pings', () => {

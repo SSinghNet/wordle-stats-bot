@@ -203,6 +203,10 @@ have the newest puzzle), their rank by average among the period's regulars (same
 Built from the player's games, the period's leaderboard rows and the newest puzzle date, read in
 parallel; the numbers are computed in `src/playerstats.js`. Pings nobody.
 
+Register commands (`npm run register`) only after the deploy that adds them is live. Until
+then an older instance answers an unknown command with an ephemeral "not ready yet" instead
+of letting it time out.
+
 ## Data model
 
 See `supabase/migrations/`.

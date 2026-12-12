@@ -53,6 +53,7 @@ cp .env.example .env   # fill in every value, with the test database and a test 
 npm ci
 npm test
 npm run register       # once: adds /leaderboard, /history and /stats to your server
+                       # (after adding a command, re-run once the new deploy is live)
 npm start
 ```
 
