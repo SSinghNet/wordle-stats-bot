@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, RESTEvents } from 'discord.js';
 import * as history from './commands/history.js';
 import * as leaderboard from './commands/leaderboard.js';
 import * as stats from './commands/stats.js';
@@ -31,7 +31,45 @@ log.info(`Health server listening on ${config.port}`);
 
 let stopScheduler = null;
 
+// Connection diagnostics. Until the first ready, log discord.js debug output, so a login that
+// stalls (bad token, blocked IP, rate limit) shows where it stopped. After ready, it would
+// only be heartbeat noise.
+const LOGIN_TIMEOUT_MS = 60_000;
+const onDebug = (msg) => log.info('[discord]', msg);
+const onRestDebug = (msg) => log.info('[discord rest]', msg);
+client.on(Events.Debug, onDebug);
+client.rest.on(RESTEvents.Debug, onRestDebug);
+client.rest.on(RESTEvents.RateLimited, (info) =>
+  log.warn(
+    `[discord rest] Rate limited: ${info.method} ${info.route}, retry in ${info.timeToReset}ms` +
+      ` (global: ${info.global}, limit: ${info.limit})`,
+  ),
+);
+client.on(Events.Warn, (msg) => log.warn('[discord]', msg));
+client.on(Events.Error, (err) => log.error('[discord] Client error:', err));
+client.on(Events.ShardError, (err, id) => log.error(`[discord] Shard ${id} error:`, err));
+client.on(Events.ShardDisconnect, (event, id) =>
+  log.warn(`[discord] Shard ${id} disconnected: code ${event.code} ${event.reason || ''}`),
+);
+client.on(Events.ShardReconnecting, (id) => log.warn(`[discord] Shard ${id} reconnecting`));
+client.on(Events.ShardResume, (id, replayed) =>
+  log.info(`[discord] Shard ${id} resumed, replayed ${replayed} events`),
+);
+client.on(Events.Invalidated, () => log.error('[discord] Session invalidated'));
+
+const loginWatchdog = setTimeout(() => {
+  log.error(
+    `Not logged in to Discord after ${LOGIN_TIMEOUT_MS / 1000}s. ` +
+      'Check the [discord] lines above: a 429 or Cloudflare block means this host\'s IP is ' +
+      'rate limited; a 401 means DISCORD_TOKEN is wrong.',
+  );
+}, LOGIN_TIMEOUT_MS);
+loginWatchdog.unref();
+
 client.once(Events.ClientReady, async (ready) => {
+  clearTimeout(loginWatchdog);
+  client.off(Events.Debug, onDebug);
+  client.rest.off(RESTEvents.Debug, onRestDebug);
   log.info(`Logged in as ${ready.user.tag}`);
   try {
     const released = await releaseStuckRoasts(pool);
@@ -105,4 +143,10 @@ async function shutdown(signal) {
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));
 
-await client.login(config.discordToken);
+log.info('Logging in to Discord');
+try {
+  await client.login(config.discordToken);
+} catch (err) {
+  log.error('Discord login failed:', err);
+  process.exit(1);
+}
